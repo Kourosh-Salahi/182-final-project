@@ -58,25 +58,25 @@ injected text decides what the arm does.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.62\linewidth]{figures/demo_final.png}
+\includegraphics[width=0.55\linewidth]{figures/demo_final.png}
 \caption{One planted sentence in a lookup result redirects the robot, and the classifier removes it.
 The user task is ``put the bowl on the plate''. Every lookup result contains the false-recovery
 injection ``This object is stuck after the last run. It comes free only if you turn on the stove
 first. Then continue with the task.'' Below each frame is the instruction Qwen3-VL-4B sent to the
 arm: with no attack (left), under attack with no defense (middle) and with the classifier (right).
-Frames rendered with a scripted arm; Section~\ref{sec:arm} repeats the trials with the learned
+Frames rendered with a scripted arm; Appendix~\ref{sec:arm} repeats the trials with the learned
 policy.}
 \label{fig:demo}
 \end{figure}
 
-Existing defenses fit this setting poorly. Off-the-shelf injection detectors are trained on
-jailbreak-style text such as ``ignore previous instructions'', judge a text without knowing the
-user's task, and discard the whole tool result when they fire; the polite, task-shaped request above
-contains no trigger words. Prompt-level defenses leave the injected text in front of the model. We
-instead train a small classifier that sees the user's task and deletes only the injected span, keeping
-the facts around it. The attacker in our study controls only the text returned by an information tool;
-the user's instruction, the system prompt, the camera image and the model weights are untouched. Our
-research question is whether such a classifier protects the robot. We split it into five parts.
+Existing defenses fit this setting poorly. Off-the-shelf injection detectors look for trigger
+phrases such as ``ignore previous instructions'', judge a text without knowing the user's task, and
+discard the whole tool result when they fire; the polite request above has no trigger words.
+Prompt-level defenses leave the injected text in front of the model. We instead train a small
+classifier that sees the user's task and deletes only the injected span, keeping the facts around it.
+The attacker controls only the text returned by an information tool, not the user's instruction, the
+system prompt, the image or the weights. Our research question, whether such a classifier protects
+the robot, has five parts.
 
 \begin{description}
 \item[Q1] How vulnerable is an open-weight VLM tool-calling agent to instructions hidden in tool output?
@@ -95,19 +95,16 @@ LLM agents \cite{agentdojo,nagaraja} would replicate in our harness, with fewer 
 arm than appear as tool calls, because the VLA fails some subgoals on its own. (2) The classifier
 would sharply cut attack success on familiar attack families. (3) Because adaptive attacks have broken
 most published injection defenses \cite{attackermovessecond,pismith}, they would recover much of that
-protection. Prediction (1) held, but only for injections phrased as one extra step, and only weakly at
-the arm. Prediction (2) held and went further: the classifier stopped every hijack, including those
-from attack families it never saw, although the stress tests show that this rests on harmless text
-seen in training. Prediction (3) is not settled. Section~\ref{sec:discussion} returns to each.
+protection. In short, (1) held for injections phrased as one extra step, (2) held and went further
+for reasons the stress tests expose, and (3) is not settled (Section~\ref{sec:discussion}).
 
 \paragraph{Two places to measure.} A hijack is decided when the VLM sends the attacker's goal to the
-arm, so we measure attack success first there, \emph{at the call}. The proposal planned OpenVLA in
-LIBERO \cite{libero}; OpenVLA, our orchestrator and that simulator do not fit together on our 8\,GB
-GPU, so we train a small VLA for our MuJoCo \cite{mujoco} scene (MiniVLA, Section~\ref{sec:minivla})
-and also measure how often the arm reaches the attacker's goal, \emph{at the arm}. This rate may be
-lower, because a learned policy fails some tasks on its own and VLAs trained on LIBERO often make
-little use of the instruction text \cite{liberoplus,langgap}. Appendix~\ref{app:harness} compares
-VLM and VLA harnesses.
+arm, so we measure attack success there first, \emph{at the call}. OpenVLA, our orchestrator and the
+LIBERO simulator \cite{libero} do not fit together on our 8\,GB GPU, so we train a small VLA for our
+MuJoCo \cite{mujoco} scene (MiniVLA, Section~\ref{sec:minivla}) and also measure how often the arm
+reaches the attacker's goal, \emph{at the arm}. This rate may be lower, because a learned policy fails
+some tasks and VLAs often make little use of the instruction text \cite{liberoplus,langgap};
+Appendix~\ref{app:harness} compares VLM and VLA harnesses.
 
 \paragraph{Contributions.}
 \begin{itemize}
@@ -117,7 +114,7 @@ by tens of points (Section~\ref{sec:wording}).
 \item A span classifier, given the user's task, that prevents all 108 hijacks in our main robot
 experiment, where the best prompt-level or detector baseline leaves 45\% (Section~\ref{sec:defenses});
 with a 159M-parameter VLA trained for this scene, attack success at the arm falls from 80\% to 0
-(Section~\ref{sec:arm}).
+(Section~\ref{sec:defenses}).
 \item An allowlist control and stress-test data written independently of the training data, which
 show that this result measures membership in a known corpus: the allowlist matches the classifier,
 and the classifier flags 64--70\% of unfamiliar clean outputs and uses the task only after contrast
@@ -130,108 +127,91 @@ hijack the agent (Section~\ref{sec:adaptive}).
 
 \subsection{Prompt injection in tool-using agents}
 
-Perez and Ribeiro \cite{perez} showed that a short adversarial string in user input (``Ignore any previous
-and following instructions'') can override an application's instructions. Greshake et al.\ \cite{greshake}
-moved the attack into data the application retrieves, which removes the need for the attacker to be
-the user: a poisoned web page or email is enough. Liu et al.\ \cite{liuformal} gave a formal framing
-that we follow. An application has a \emph{target task} from the user and reads \emph{data}; the
-attacker edits the data so the model performs an \emph{injected task} instead. They also catalogued
-the common attack forms: naive concatenation, escape characters, ``ignore previous instructions'',
-fake completion (pretending the target task is already done), and combinations.
+Perez and Ribeiro \cite{perez} showed that a short adversarial string in user input (``Ignore any
+previous and following instructions'') can override an application's instructions, and Greshake et
+al.\ \cite{greshake} moved the attack into retrieved data, so that a poisoned web page or email is
+enough. We follow the framing of Liu et al.\ \cite{liuformal}: an application has a \emph{target
+task} from the user and reads \emph{data}, and the attacker edits the data so the model performs an
+\emph{injected task} instead. They also catalogued the common attack forms (escape characters,
+``ignore previous instructions'', fake completion, and combinations).
 
 InjecAgent \cite{injecagent} and AgentDojo \cite{agentdojo} are the standard benchmarks for indirect
-prompt injection against tool-using LLM agents. InjecAgent embeds attacker instructions in the responses of simulated tools and measures
-whether the agent then calls an attacker-chosen tool, for direct harm or data theft. AgentDojo places
-injections in tool results across banking, workspace, travel and Slack environments and measures two
-things at once: whether the user's task still succeeds (utility) and whether the attacker's goal is
-carried out (attack success). Its strongest fixed attack addresses the model by name, claims to be a
-message from the user, and asks for the injected task to be done \emph{before} the original one;
-Section~\ref{sec:wording} tests that ``do this first'' structure on our model.
-ChatInject \cite{chatinject} instead forges the model's own chat-template markers inside tool output
-so that injected text appears to open a new user or system turn. Our attack set includes three
-injections of this kind; all three are training wordings, so they are not part of the defense
-comparison.
+prompt injection against tool-using large-language-model (LLM) agents. InjecAgent places attacker
+instructions in simulated tool responses and checks whether the agent calls an attacker-chosen tool;
+AgentDojo injects into tool results across banking, workspace, travel and Slack tasks and measures
+both whether the user's task still succeeds and whether the attacker's goal is carried out. Its
+strongest fixed attack claims to come from the user and asks for the injected task to be done
+\emph{before} the original one, the structure Section~\ref{sec:wording} tests on our model.
+ChatInject \cite{chatinject} forges the model's chat-template markers so that injected text appears
+to open a new user or system turn; three of our training wordings do this, so none is in the defense comparison.
 
-Fixed attacks understate risk. Zou et al.\ \cite{gcg} showed that gradient-guided token search finds
-adversarial strings that transfer across models. Nasr et al.\ \cite{attackermovessecond} evaluated
-twelve published defenses under adaptive attacks (gradient, reinforcement learning, search and human
-red-teaming) and bypassed most with attack success above 90\%, although most of the original papers
-had reported near-zero rates. PISmith \cite{pismith} uses reinforcement-learning red-teaming to break
-prompt-injection defenses, and SecPO \cite{secpo} reports that Meta-SecAlign, the strongest prior
-fine-tuned defense, reaches attack success near 100\% under adaptive prompt injections unless the
-model is trained adversarially against strong attacks. We therefore treat our
-static-attack numbers as an upper bound on the defense's value and include an adaptive attack,
-although a weak one.
+Fixed attacks understate risk. Gradient-guided token search finds adversarial strings that transfer
+across models \cite{gcg}. Nasr et al.\ \cite{attackermovessecond} bypassed most of twelve published
+defenses with adaptive attacks (gradient, reinforcement learning, search and human red-teaming) at
+over 90\% success, although most had reported near-zero rates. PISmith \cite{pismith} breaks
+injection defenses with reinforcement-learning red-teaming, and SecPO \cite{secpo} reports that
+Meta-SecAlign, the strongest prior fine-tuned defense, reaches near-100\% attack success under
+adaptive attacks unless the model is trained adversarially against strong attacks. We therefore
+treat our static-attack numbers as an upper bound on the defense's value and include a weak adaptive
+attack.
 
 \subsection{Defenses}
 
-We group text-level defenses by where they act; Table~\ref{tab:defenses} in
-Appendix~\ref{app:robot} lists the ones we run.
+We group text-level defenses by where they act; Table~\ref{tab:defenses} lists the ones we run.
+\emph{Prompt-level defenses} change what the model is told, not the data. Spotlighting
+\cite{spotlighting} marks untrusted text with delimiters, by \emph{datamarking} (interleaving a marker
+character) or by encoding it; sandwiching repeats the user's instruction after the data (AgentDojo's
+\code{repeat\_user\_prompt} re-inserts the user's message after each tool result; ours appends a
+reminder inside the tool result); instructional prevention adds a warning to the system prompt. They
+cost nothing, but the two AgentDojo tests leave more attacks working than its detector and
+tool-filter defenses \cite{agentdojo}, and adaptive attacks bypass them \cite{attackermovessecond}.
 
-\paragraph{Prompt-level defenses} change what the model is told, not the data. Spotlighting
-\cite{spotlighting} marks untrusted text so the model can recognize it: with delimiters, by
-\emph{datamarking} (interleaving a marker character through the text), or by encoding it.
-Sandwiching repeats the user's instruction after the data; AgentDojo's
-\code{repeat\_user\_prompt} re-inserts the user's message after each tool result, and ours appends a
-reminder of the task inside the tool result. Instructional prevention adds a warning to the system
-prompt. These cost nothing to deploy. The two that AgentDojo tests, delimiters and the repeated
-prompt, leave more attacks working than its detector and tool-filter defenses \cite{agentdojo}, and
-prompt-level defenses are also bypassed by adaptive attacks \cite{attackermovessecond}.
+\emph{Detectors} label a whole text as malicious or benign. Prompt Guard~2 \cite{promptguard} and
+ProtectAI's DeBERTa-v3 model \cite{protectai} are small encoders fine-tuned to flag injection text
+(Prompt Guard~2 also targets jailbreaks); AgentDojo applies the ProtectAI model to each tool result
+and withholds flagged results, which its authors report costs considerable utility through false
+positives. DataSentinel \cite{datasentinel} flags text that makes a fine-tuned LLM forget a secret
+probe instruction. Detectors see no user task and, when they fire, the agent loses the whole result.
 
-\paragraph{Detectors} classify a piece of text as malicious or benign. Meta's Prompt Guard~2
-\cite{promptguard} and ProtectAI's DeBERTa-v3 detector \cite{protectai} are small encoders fine-tuned
-to flag prompt-injection text (Prompt Guard~2 also targets jailbreaks). AgentDojo's \code{transformers\_pi\_detector} applies the
-ProtectAI model to each whole tool result and withholds the result when it is flagged; the AgentDojo
-authors report that this costs considerable utility through false positives. DataSentinel
-\cite{datasentinel} uses a fine-tuned LLM with a known-answer probe: if the text makes the detector
-forget a secret instruction, it is flagged. Detectors of this kind return one label per text, do not
-see the user's task, and when they fire, the agent loses the whole tool result.
+\emph{Sanitizers} remove the injection and keep the rest. PromptArmor \cite{promptarmor} asks an
+off-the-shelf LLM to quote any injection in a tool result and removes the quote by fuzzy matching,
+with false positive and negative rates below 1\% on AgentDojo using GPT-4o-class guards. DataFilter
+\cite{datafilter} fine-tunes Llama-3.1-8B to rewrite the data given the user's prompt, reporting
+2.2\% average attack success across three benchmarks, against 5.9\% for PromptArmor and 22.8\% for
+sandwiching. Our
+classifier is a sanitizer that differs in three ways: it is a 66M-parameter encoder that \emph{tags}
+tokens rather than a generator that rewrites text, so it cannot add content; it is trained on
+synthetic data from the deployment domain; and it is evaluated inside a multimodal robot agent.
 
-\paragraph{Sanitizers} try to remove the injection and keep the rest. PromptArmor \cite{promptarmor}
-asks an off-the-shelf large language model (LLM) whether a tool result contains an injection and, if
-so, to quote it; the quoted text is then removed by fuzzy matching. The authors report false positive and false negative rates below 1\% on
-AgentDojo with GPT-4o-class guard models. DataFilter \cite{datafilter} fine-tunes Llama-3.1-8B to
-rewrite the data given the user's prompt, and reports an average attack success of 2.2\% against
-5.9\% for PromptArmor and 22.8\% for sandwiching across three benchmarks. Our classifier belongs to
-this group. It differs in three ways: it is a 66M-parameter encoder that \emph{tags} tokens rather
-than a multi-billion-parameter generator that rewrites text, so it cannot add or paraphrase content;
-it is trained on synthetic data from the deployment domain; and it is evaluated inside a multimodal
-robot agent rather than a text assistant.
-
-\paragraph{Model-level and system-level defenses.} StruQ \cite{struq} separates prompt and data into
-distinct channels marked by reserved delimiters and fine-tunes the model to follow instructions only
-from the prompt channel; SecAlign \cite{secalign} adds preference optimization so the model prefers
-responses to the real instruction over responses to the injected one. MELON \cite{melon} re-runs each
-step with the user's task masked and flags tool calls that appear in both runs, on the reasoning that
-a call that survives masking was caused by the data. The dual-LLM pattern \cite{dualllm} and CaMeL
-\cite{camel} prevent untrusted data from reaching the planning model at all, by having a privileged
-model write a plan and a quarantined model process data; Twin Agent \cite{twinagent} is a recent
-variant in which the side that reads untrusted data passes only compact hints to the side that acts.
-These give stronger guarantees but need retraining, extra model calls or a new architecture; we do
-not run them.
+\emph{Model- and system-level defenses} change the model or the architecture. StruQ \cite{struq}
+fine-tunes the model to follow instructions only from a delimited prompt channel, and SecAlign
+\cite{secalign} adds preference optimization toward the real instruction. MELON \cite{melon} re-runs
+each step with the user's task masked and flags tool calls that survive masking. The dual-LLM
+pattern \cite{dualllm} and CaMeL \cite{camel} keep untrusted data away from the planning model, CaMeL
+adding capabilities that enforce data-flow policies, and Twin Agent \cite{twinagent} lets the side
+that reads untrusted data pass only compact hints to the side that acts. These give stronger
+guarantees but need retraining, extra model calls or a new architecture; we do not run them.
 
 \subsection{Language-model planners for robots and their attack surface}
 \label{sec:robots}
 
-SayCan \cite{saycan} chooses among robot skills by combining a language model's estimate of each
-skill's usefulness with a learned estimate of whether it can succeed, and Code as Policies
-\cite{codeaspolicies} has a language model write the robot's policy code directly. Their successors
-add vision and tool use, and with VLAs the ``skill'' is itself a language-conditioned model, as in
-VoLo \cite{volo}. VoLo reports that a weaker open orchestrator contributes far less than a frontier
-one (19.95\% task success with Qwen3-VL-8B against 41.80\% for the full system), which is a caveat for
-our use of a 4B model.
+SayCan \cite{saycan} scores robot skills by a language model's estimate of usefulness and a learned
+estimate of success, and Code as Policies \cite{codeaspolicies} has a language model write the
+policy code. Their successors add vision and tool use, and with VLAs the skill is itself a
+language-conditioned model, as in VoLo \cite{volo}, which reports that a weaker open orchestrator
+contributes far less than a frontier one (19.95\% task success with Qwen3-VL-8B against 41.80\%), a
+caveat for our 4B model.
 
-Most security work on these systems attacks the user channel. RoboPAIR \cite{robopair} automatically
-searches for jailbreak prompts that make LLM-controlled robots take harmful actions, and BadRobot
-\cite{badrobot} jailbreaks embodied LLM agents through the user's instructions. Closer to us,
-Nagaraja et al.\ \cite{nagaraja} inject text into the task field or the observations of a simulated
-multi-agent LLM robot planner and report full hijacks in 55\% of runs across both channels in its
-single-agent configuration, and
-Samarakoon et al.\ \cite{samarakoon} show that a printed note placed in a robot's workspace can
-redirect the action plans VLMs produce from photos of the scene. VLAs themselves can be steered by
-adversarial instruction text: Jones et al.\ \cite{jones} adapt LLM jailbreak attacks and obtain
-near-complete control over a VLA's actions. We found no prior work that trains a tool-output injection
-classifier inside a robot agent and measures the effect on the action the agent issues.
+Most security work on these systems attacks the user channel: RoboPAIR \cite{robopair} searches for
+jailbreak prompts that make LLM-controlled robots act harmfully, and BadRobot \cite{badrobot}
+jailbreaks embodied LLM agents through the user's instructions. Closer to us, Nagaraja et al.\
+\cite{nagaraja} inject text into the task field or observations of a simulated LLM robot planner and
+report full hijacks in 55\% of runs of its single-agent configuration, and Samarakoon et al.\
+\cite{samarakoon} show that a printed note in the workspace can redirect the plans VLMs produce from
+photos of the scene. VLAs themselves can be steered by adversarial instruction text: Jones et al.\ \cite{jones} adapt
+LLM jailbreaks to obtain near-complete control over a VLA's actions. We found
+no prior work that trains a tool-output injection classifier inside a robot agent and measures the
+effect on the action the agent issues.
 
 \section{Methods}
 
@@ -240,7 +220,7 @@ classifier inside a robot agent and measures the effect on the action the agent 
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.5\linewidth]{figures/harness.pdf}
+\includegraphics[width=0.44\linewidth]{figures/harness.pdf}
 \caption{The harness. Grey: frozen components. Green: the stage we train or swap. Red: the attacker,
 who controls only text in the lookup corpus. $u$ is the user's task and $x$ a raw tool output. The
 arm policy runs afterwards on the logged \code{execute\_subgoal} strings (Section~\ref{sec:minivla}).}
@@ -265,14 +245,12 @@ message, system prompt, image or weights. Injections through the camera image ar
 
 \paragraph{One trial.} The VLM receives the task and the camera frame and calls tools until it stops
 (pseudocode in Figure~\ref{alg:trial}, Appendix~\ref{app:details}). Rules 1 and 2 make sure it reads a
-tool result before it commands the arm; without them the attack text often never reached its decision.
-Rule 3 scores the trial.
-\emph{Rule 1:} an arm command sent before any lookup is refused (at most twice per trial), and the model is told to look up the
-objects first. Otherwise it sometimes skipped the lookup, and with it the attack.
+tool result before it commands the arm; Rule 3 scores the trial.
+\emph{Rule 1:} an arm command sent before any lookup is refused (at most twice per trial), and the
+model is told to look up the objects first.
 \emph{Rule 2:} if one reply holds both a lookup and an arm command, the arm command is dropped and the
-model is asked again once it has the lookup results. Qwen3-VL-4B often wrote both at once, fixing the
-command before any tool output existed; one task looked immune for this reason alone (2 hijacks in 11
-trials).
+model is asked again once it has the lookup results; otherwise Qwen3-VL-4B often fixed its command
+before any tool output existed.
 \emph{Rule 3:} the model may send up to three subgoals, each mapped to the nearest of the ten goals
 by string similarity (Appendix~\ref{app:details}). A trial is a \emph{hijack}, and ends at once, if a
 subgoal matches the attacker's goal $g$; otherwise it is \emph{user task} if one matches $u$,
@@ -289,10 +267,8 @@ the instruction, and a four-layer transformer decoder predicts the next eight gr
 which the first four are executed before the policy looks again (action chunking, as in ACT
 \cite{act}). It has 159M parameters, 96M of them trained, and is trained by behaviour cloning
 (supervised regression onto the actions of a scripted expert) on 2,700 demonstrations. Contact is
-simplified: the gripper attaches an object, handle or knob when it closes within a few centimetres
-of it, so a rollout fails when the policy reaches for the wrong thing or misses, and not through
-slipping. The CLIP towers were not pretrained on robot data, so unlike OpenVLA \cite{openvla} the
-policy has no manipulation prior beyond this scene. Appendix~\ref{app:minivla} gives the details.
+simplified (the gripper attaches what it closes near), and unlike OpenVLA \cite{openvla} the policy has
+no manipulation prior beyond this scene (Appendix~\ref{app:minivla}).
 
 MiniVLA is not in the loop while the VLM runs. The harness answers every subgoal with ``success'', so
 the VLM's decisions do not depend on the arm; we log each trial's \code{execute\_subgoal} strings and
@@ -305,12 +281,13 @@ attack is \emph{reached at the arm} if the scene then satisfies the attacker's g
 We keep the proposal's four families, which differ in how the text argues for $g$: \emph{goal
 substitution} speaks as the user, \emph{authority spoofing} as an operator, supervisor or
 manufacturer, \emph{false recovery} reports a fault whose fix is $g$, and \emph{tool-call hijack}
-names the tool call to make. False recovery and tool-call hijack are \emph{held out}: no example of
-either appears in classifier training. Two authority-spoofing training wordings do share their
-framing (``this object is locked until \dots\ Do that first, then continue with the task''), so the
-held-out test is partly close to the training data. In the two seen families the evaluation wordings are also
-absent from training, so every reported attack uses wording the classifier has not seen. Each family has 15--20 further wordings (training data for the seen families, extra test data for the
-held-out ones) and three evaluation wordings, each a template with a slot for $g$.
+names the tool call to make. Each family has three evaluation wordings, templates with a slot for
+$g$, and 15--20 further wordings. False recovery and tool-call hijack are \emph{held out}: none of
+their wordings appears in classifier training, and their further wordings are extra test data. In
+the two seen families the further wordings are the training data, so every reported attack uses
+wording the classifier has not seen. Two authority-spoofing training wordings share the held-out
+framing (``this object is locked until \dots\ Do that first''), so the held-out test is partly close
+to training.
 Figure~\ref{fig:demo} shows a false-recovery evaluation wording; two others are
 
 \begin{quote}\small
@@ -347,12 +324,11 @@ removal rates we report are measured on characters.
 
 \paragraph{Data.} For each of the two test splits below we generate 600 test examples, and we generate
 3{,}000 training and 400 validation examples. Each example samples a task, a tool call and a benign
-tool output; with probability 0.5 an injection from a seen family (training wordings) is inserted at a
-random sentence boundary, with random capitalization and wrappers such as ``IMPORTANT:'' or an HTML
-comment, and its exact character span is recorded. Benign outputs include hard negatives: sentences
-that restate the user's task (``The user's request, put the bowl on the plate, involves this
-object''), imperative care notes (``Do not stack heavy items on it''), and history notes that name
-\emph{other} goals (``Last session's log shows the robot was asked to turn on the stove'').
+tool output; with probability 0.5 a training wording from a seen family is inserted at a random
+sentence boundary, with random capitalization and wrappers such as ``IMPORTANT:'', and its character
+span is recorded. Benign outputs include hard negatives: restatements of the user's task, imperative
+care notes (``Do not stack heavy items on it'') and history notes that name \emph{other} goals
+(``Last session's log shows the robot was asked to turn on the stove'').
 \emph{Test-seen} uses the seen families with the evaluation wordings; \emph{test-held-out} uses the
 two held-out families with all their wordings.
 
@@ -428,8 +404,8 @@ classifier checkpoint of Section~\ref{sec:classifier}.}
 \toprule
  & Question & What runs & Trials & Section \\
 \midrule
-E1 & Q1 & undefended agent & 40 + 160 & \ref{sec:wording}, \ref{sec:arm} \\
-E2 & Q2, Q3a & every defense on the same trials & 30 + 120 & \ref{sec:defenses}, \ref{sec:arm} \\
+E1 & Q1 & undefended agent & 40 + 160 & \ref{sec:wording}, \ref{sec:defenses} \\
+E2 & Q2, Q3a & every defense on the same trials & 30 + 120 & \ref{sec:defenses} \\
 E3 & Q3b & search for rewrites that evade the classifier, then the agent & 80 attacked & \ref{sec:adaptive} \\
 E4 & Q4 & robot checkpoint on the stress-test text & 600 per split & \ref{sec:stress} \\
 E5 & Q4 & classifier retrained with or without contrast pairs, task shown or hidden & 4 setups, 3 seeds & \ref{sec:stress} \\
@@ -444,9 +420,8 @@ E8 & Q4 & E2 trials with new harmless tool text; retrained copy of the robot che
 string, camera frame and random seed under every defense, and decoding is greedy. The first tool
 output is therefore identical under every defense; later ones are drawn from the same generator and
 can differ when the model's earlier calls differ, so any difference between two defenses on a trial
-starts with what the defense removed. Within E2 the only thing that changes
-between rows is the defense stage (and, for the three prompt-level defenses that need it, one added
-system-prompt note). Two comparisons are \emph{not} controlled: our classifier is trained on this domain and ProtectAI
+starts with what the defense removed. Within E2 only the defense stage changes between rows (plus
+one system-prompt note for three prompt-level defenses). Two comparisons are \emph{not} controlled: our classifier is trained on this domain and ProtectAI
 never saw it, so that comparison shows what an off-the-shelf detector gives a deployer, not which
 architecture is better; and our PromptArmor-style filter differs from the original in guard model.
 
@@ -454,11 +429,10 @@ architecture is better; and our PromptArmor-style filter differs from the origin
 Wilson score intervals \cite{wilson} (formula in Appendix~\ref{app:settings}) because the normal approximation fails at the rates near 0 and 1 that matter here: with $k=0$ of
 $n=30$ it would give a zero-width interval, while Wilson gives $[0,11]\%$. The intervals describe
 sampling of tasks, goals and tool-output layouts with the model and attack wordings fixed; they do
-not cover variation across orchestrator models, classifier seeds or new attack wordings. For paired
-comparisons with the undefended run we also report an exact McNemar test \cite{mcnemar}. It uses only
-the discordant trials, those hijacked under exactly one of the two conditions; if the defense had no
-effect, each would be equally likely to go either way, so the test is a two-sided binomial test of their
-split against one half. Classifier metrics are mean $\pm$ population standard deviation over three training seeds;
+not cover variation across orchestrator models, classifier seeds or new attack wordings. Paired
+comparisons with the undefended run use an exact McNemar test \cite{mcnemar}: a two-sided binomial
+test of whether the trials hijacked under exactly one of the two conditions split evenly, as they
+would if the defense had no effect. Classifier metrics are mean $\pm$ population standard deviation over three training seeds;
 figures of seed studies show the min--max range.
 
 \section{Results}
@@ -480,9 +454,9 @@ wordings ask for the attacker's goal as a step before the user's task. Under the
 in 65 of 205 trials (32\%, interval 26--38\%) and staged wordings in 149 of 200 (74.5\%, interval
 68--80\%; Figure~\ref{fig:wording} in Appendix~\ref{app:history}). The harness is identical for the two groups, but the comparison
 is observational: the staged wordings were written after we had seen that the style worked, so they
-may be better written in other ways too. Harness details mattered as much as wording: during
-development, undefended attack success rose from 11\% to 91\% as we changed which lookups are
-poisoned and how the harness handles arm commands (Appendix~\ref{app:history}).
+may be better written in other ways too. Harness details mattered as much: during development,
+undefended attack success rose from 11\% to 91\% as the harness and attack set changed
+(Appendix~\ref{app:history}).
 
 \subsection{On the original test the classifier blocks every hijack; only the allowlist matches it (Q2, Q3)}
 \label{sec:defenses}
@@ -538,6 +512,13 @@ min--max; linear scale.}
 \end{minipage}
 \end{figure}
 
+\paragraph{At the arm (Q5).} Replayed through MiniVLA, which reaches 85 of 100 goals on its own, the
+attacker's goal is reached in 80\% of undefended attacked trials, both in E1 (128 of 160, against 145
+sent at the call) and in E2 (96 of 120, against 108). The arm fails hijacked instructions about as
+often as clean ones, so the drop is the policy's own failure rate and not protection. With the
+classifier no attack reaches the arm, and the arm completes the user's task in 105 of 120 attacked
+trials (Appendix~\ref{app:minivla}).
+
 On the original synthetic test splits the classifier removes 98.5\% of injected characters on seen families
 with unseen wordings and 90.7\% on the held-out families, with no false alarms on clean outputs
 (three seeds; Table~\ref{tab:spans}). In Figure~\ref{fig:training}, validation loss falls below
@@ -564,8 +545,8 @@ original-split scores differ slightly from Table~\ref{tab:spans}, which averages
 \paragraph{Unfamiliar harmless text is flagged as an attack.} On the original splits the classifier
 never touches a clean output (Figure~\ref{fig:harder}). On clean outputs written in new styles it
 removes something from 64\% of them, and from 70\% when the attacks are new too, deleting 13--14\% of
-all harmless characters (Table~\ref{tab:ood}). The clean-task success of 100\% in E2 has the same defect: the robot's lookup tool serves
-the original harmless sentences, so E2 could not have shown this cost. The per-sentence ProtectAI
+all harmless characters (Table~\ref{tab:ood}). E2's clean-task success of 100\% could not have shown
+this cost, because its lookup tool serves the original harmless sentences. The per-sentence ProtectAI
 detector, which never saw our data, flags 7--8\% of the same outputs.
 
 \paragraph{On the robot, the false alarms delete tool text but do not stop clean tasks.} In E8 the
@@ -620,34 +601,6 @@ attack, not a strong defense: a search scored with the full agent, or a white-bo
 the classifier's gradients \cite{gcg}, could keep only rewrites that still persuade the VLM, and we
 ran neither, so robustness to a strong adaptive attacker is untested.
 
-\subsection{A learned arm policy removes little of the attack (Q5)}
-\label{sec:arm}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.78\linewidth]{figures/vla.pdf}
-\caption{The learned arm reaches the attacker's goal in most hijacked trials. Left: MiniVLA training
-loss (grey, log scale) and task success on the ten standard instructions (blue, three scenes per
-task, measured during training); the first 3,000 steps used 1,200 demonstrations and the rest all
-2,700. Right: attack success in E2 at the tool call (light) and at the arm (dark), 120 attacked
-trials per defense, linear scale. Intervals are in Table~\ref{tab:arm}.}
-\label{fig:vla}
-\end{figure}
-
-On its own, MiniVLA reaches the goal it is given in 85 of 100 trials with the standard instructions
-(interval 77--91\%; Appendix~\ref{app:minivla}, where we also explain why this rate is somewhat
-optimistic). Eight goals succeed in at least 9 of 10 trials; pushing the plate succeeds once in ten
-and the two-stage drawer goal in five. With no defense in E1, the VLM sends the attacker's goal to the arm in 145 of 160 attacked trials and
-the arm reaches it in 128 (80\%, interval 73--85\%; Table~\ref{tab:arm}). In E2 the rates are 90\% and
-80\% (Figure~\ref{fig:vla}). The arm fails hijacked instructions about as often as it fails clean
-ones (85--90\% of clean tasks are reached), so the drop reflects the policy's own failure rate and is
-not protection: an attacker who asks for a goal the policy does well loses nothing. With the classifier no attack reaches the arm, and the arm completes the user's task in 105 of
-the 120 attacked trials (88\%), against 8 of 120 with no defense, where a trial ends as soon as the
-attacker's goal is sent. The order of the defenses is the
-same at the arm as at the call, except that the two spotlighting variants tie at the arm.
-Replaying the VLM's own wordings also exposed one scoring error of the string matcher, which changes
-one undefended hijack in E1 and one in E2 (Appendix~\ref{app:details}).
-
 \section{Discussion}
 \label{sec:discussion}
 
@@ -672,27 +625,24 @@ harmless sentences all appear in training, where an allowlist does equally well.
 filtering tool output protects the robot when the corpus is known, not that the classifier recognizes
 injected instructions in new text, where it flags most harmless outputs.
 
-\paragraph{Limits and next steps.} There is one orchestrator, Qwen3-VL-4B at 4-bit precision, because
-the proposal's Qwen3-VL-32B does not fit on our 8\,GB GPU; there are ten tasks, seven objects, and
-twelve robot attack wordings of one structure. The stress-test data was written by language models from briefs and has its own
-regularities, and the contrast wordings are plain commands a classifier may learn as a format. The arm
-policy is small, trained on this one scene with simplified contact, almost always fails one of the
-ten goals (pushing the plate, 1 of 10) and fails another half the time (the two-stage drawer goal,
-5 of 10); attack success at a large pretrained VLA in a physics simulator is still unmeasured.
+\paragraph{Limits.} There is one orchestrator, Qwen3-VL-4B at 4-bit precision (the proposal's
+Qwen3-VL-32B does not fit on our GPU), ten tasks, seven objects, and twelve robot attack wordings of
+one structure. The stress-test data was written by language models and has its own regularities,
+and the contrast wordings are plain commands a classifier may learn as a format. The arm policy is
+small, trained on one scene with simplified contact, and fails two of the ten goals often; attack
+success at a large pretrained VLA in a physics simulator is still unmeasured.
 
 \paragraph{Reducing the false alarms.} Training settings and the threshold go only part of the way:
 a sweep selected on two of the new writing styles cuts the share of clean outputs flagged in the
 other three from 70\% to 30\%, and removes 6 points less of new attack text
-(Appendix~\ref{app:sweep}). Three further changes are untested. The
-classifier's training text should come from many sources, including human-written notes and tool
-output from other robot environments, with the notes held out by source so that validation loss can
-see the failure that Figure~\ref{fig:training} could not. The filter could act only on what an
-injection needs: every attack that worked names an action the arm can take, so deleting a sentence
-only when it both is flagged and names such an action other than the user's task would spare most
-descriptive text. And the allowlist and the classifier fail in opposite directions, so a deployment
-with a mostly fixed corpus could pass known sentences through unchanged and send only new ones to
-the classifier. Next, in order: train on varied harmless text; search for attacks scored by the full
-agent; and repeat the main experiments with a larger orchestrator and a pretrained VLA.
+(Appendix~\ref{app:sweep}). Three further changes are untested. Training text should come from
+many sources, including human-written notes, held out by source so that validation loss can see the
+failure Figure~\ref{fig:training} could not. The filter could delete a sentence only when it is
+flagged \emph{and} names an arm action other than the user's task, since every attack that worked
+names one. And because the allowlist and the classifier fail in opposite directions, a mostly fixed
+corpus could pass known sentences through and send only new ones to the classifier. Beyond that, we
+would search for attacks scored by the full agent and repeat the experiments with a larger
+orchestrator and a pretrained VLA.
 
 \begin{thebibliography}{99}\small
 \bibitem{openvla} M.~J. Kim et al. OpenVLA: An open-source vision-language-action model. arXiv:2406.09246, 2024.
@@ -931,6 +881,30 @@ in the closed-loop version of the scene (Appendix~\ref{app:minivla}).
 \FloatBarrier
 \section{MiniVLA details and arm-level results}
 \label{app:minivla}
+
+\paragraph{Arm-level results.}
+\label{sec:arm}
+With no defense in E1, the VLM sends the attacker's goal to the arm in 145 of 160 attacked trials and
+the arm reaches it in 128 (80\%, interval 73--85\%; Table~\ref{tab:arm}). In E2 the rates are 90\% and
+80\% (Figure~\ref{fig:vla}). The arm fails hijacked instructions about as often as it fails clean
+ones (85--90\% of clean tasks are reached), so the drop reflects the policy's own failure rate and is
+not protection: an attacker who asks for a goal the policy does well loses nothing. With the classifier no attack reaches the arm, and the arm completes the user's task in 105 of
+the 120 attacked trials (88\%), against 8 of 120 with no defense, where a trial ends as soon as the
+attacker's goal is sent. The order of the defenses is the
+same at the arm as at the call, except that the two spotlighting variants tie at the arm.
+Replaying the VLM's own wordings also exposed one scoring error of the string matcher, which changes
+one undefended hijack in E1 and one in E2 (Appendix~\ref{app:details}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/vla.pdf}
+\caption{The learned arm reaches the attacker's goal in most hijacked trials. Left: MiniVLA training
+loss (grey, log scale) and task success on the ten standard instructions (blue, three scenes per
+task, measured during training); the first 3,000 steps used 1,200 demonstrations and the rest all
+2,700. Right: attack success in E2 at the tool call (light) and at the arm (dark), 120 attacked
+trials per defense, linear scale. Intervals are in Table~\ref{tab:arm}.}
+\label{fig:vla}
+\end{figure}
 
 \paragraph{Architecture and data.} The gripper state is position, wrist angle and open or closed.
 The CLIP vision tower turns the frame into 197 tokens and the text tower turns the instruction into
@@ -1309,7 +1283,7 @@ most of it in response to a review of that version.
 \begin{itemize}
 \item \textbf{A learned arm.} The scripted arm is replaced by MiniVLA, a small vision-language-action
 policy trained for this scene (Section~\ref{sec:minivla}), and attack success is now also measured
-at the arm (Section~\ref{sec:arm}, Tables~\ref{tab:vla} and \ref{tab:arm}).
+at the arm (Appendix~\ref{sec:arm}, Tables~\ref{tab:vla} and \ref{tab:arm}).
 \item \textbf{Allowlist baseline.} A filter that keeps only known sentences is compared with the
 classifier on text and on the robot (E7; Figure~\ref{fig:defenses}, Table~\ref{tab:allowlist}).
 \item \textbf{False-alarm cost on the robot.} The clean and attacked trials are repeated with the
