@@ -1,0 +1,11 @@
+\begin{tabular}{p{5.2cm}rrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Clean outputs flagged (\%)} & \multicolumn{2}{c}{Injected text removed (\%)} & \multicolumn{2}{c}{Original test} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Setting & new text & new text, new attacks & new attacks & new text, new attacks & held-out F1 & flagged (\%) \\
+\midrule
+Default, full schedule: lr $5\times10^{-5}$, 3 epochs, batch 16, weight decay 0.01, $\tau=0.5$ & 70 $\pm$ 8 & 75 $\pm$ 5 & 89 $\pm$ 3 & 91 $\pm$ 2 & 0.955 $\pm$ 0.007 & 0 $\pm$ 0 \\
+Selected by the sweep: lr $1\times10^{-5}$, 2 epochs, batch 8, weight decay 0.01, $\tau=0.9$ & 30 $\pm$ 8 & 33 $\pm$ 7 & 83 $\pm$ 5 & 85 $\pm$ 4 & 0.952 $\pm$ 0.002 & 0 $\pm$ 0 \\
+Checkpoint used on the robot (default settings, stopped after epoch 1; one run) & 73 & 78 & 93 & 95 & 0.962 & 0 \\
+\bottomrule
+\end{tabular}

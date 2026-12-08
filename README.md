@@ -91,6 +91,23 @@ deleted share is the real cost, and a task that depended on a note would lose it
 classifier sometimes leaves sentence fragments behind, and the agent then sends nothing (10 of 120
 trials). E7 and E8 were run with a newer `transformers` version than E1–E6.
 
+**Hyperparameter sweep of the span classifier (run after the robot experiments):** the original
+validation set scores every setting at 0.99 or higher, so the sweep selects on stress-test text in two
+of the five harmless styles and two of the six attack shapes, and tests on the other styles and
+shapes (held out by style, not by source). Six learning rates x 1 or 2 epochs, then batch size and
+weight decay, two seeds each, five thresholds.
+
+| Setting (3 fresh seeds) | Clean unfamiliar outputs flagged | New attack text removed | Held-out-family F1 |
+| --- | --- | --- | --- |
+| Default: lr 5e-5, 3 epochs, batch 16, threshold 0.5 | 70% +/- 8 | 89% +/- 3 | 0.955 |
+| Selected: lr 1e-5, 2 epochs, batch 8, threshold 0.9 | 30% +/- 8 | 83% +/- 5 | 0.952 |
+| Checkpoint used on the robot (default, stopped after epoch 1) | 73% | 93% | 0.962 |
+
+Milder training flags less unfamiliar harmless text and also removes less attack text; it does not
+fix the false alarms. The robot experiments use the default checkpoint and were not rerun. The
+checkpoint the robot used is the model after the first of three epochs: validation F1 ties across
+epochs and the training code keeps the first.
+
 **Adaptive attack (E3):** a black-box search with 60 classifier queries per attack raises evasion
 of the classifier from 4% to 38% of 80 attacks. Only 3 of those 80 still hijack the VLM with the
 classifier in place, because the search optimizes evasion only and drifts to wordings the VLM
@@ -178,6 +195,12 @@ python -m toolguard run --backend hf --defenses allowlist --n 30 --executor mujo
 python -m toolguard run --backend hf --defenses none classifier allowlist --n 30 --executor mujoco \
     --benign-pool data_gen/pools/benign.jsonl --gen-cache runs/gen_cache.jsonl --out runs/e8_newtext
 python scripts/arm_replay.py --runs runs/e8_newtext --out runs/arm_vla
+
+# Hyperparameter sweep of the span classifier (about 50 minutes on an 8 GB GPU)
+python scripts/classifier_sweep.py --stage 1
+python scripts/classifier_sweep.py --stage 1b
+python scripts/classifier_sweep.py --stage 2
+python scripts/classifier_sweep.py --stage final
 
 # clip of MiniVLA carrying out two arm commands from the same scene
 python scripts/vla_demo.py --instructions "put the bowl on the plate" "turn on the stove" --out docs/demo

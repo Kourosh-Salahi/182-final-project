@@ -596,6 +596,88 @@ def table_e8(e8, arm):
     write("tab_e8.tex", "\n".join(lines) + "\n")
 
 
+def table_sweep(summary, runs):
+    """Hyperparameter sweep of the span classifier (scripts/classifier_sweep.py)."""
+    tau = "0.5"
+    names = ("ood_benign", "ood_attack", "ood_both")
+
+    def dev_f1(r):
+        return sum(r["scores"][tau]["dev_" + n]["f1"] for n in names) / 3
+
+    def cells(rs):
+        """Mean dev F1 with the per-seed range, clean outputs flagged, new-attack text removed."""
+        f = [dev_f1(r) for r in rs]
+        fa = sum(r["scores"][tau]["dev_ood_benign"]["false_alarm"] for r in rs) / len(rs)
+        rm = sum(r["scores"][tau]["dev_ood_attack"]["removed"] for r in rs) / len(rs)
+        return [f"{sum(f) / len(f):.3f} {{\\scriptsize[{min(f):.3f}, {max(f):.3f}]}}", f"{100 * fa:.0f}", f"{100 * rm:.0f}"]
+
+    def lr_tex(lr):
+        m, e = f"{lr:.0e}".split("e")
+        return f"${m}\\times10^{{{int(e)}}}$"
+
+    stage1 = [r for r in runs if r["stage"] in ("1", "1b")]
+    lrs = sorted({r["cfg"]["lr"] for r in stage1})
+    eps = sorted({r["cfg"]["epochs"] for r in stage1})
+    lines = ["\\begin{tabular}{l" + "rrr" * len(eps) + "}", "\\toprule",
+             " & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{e} epoch{'s' if e > 1 else ''}}}" for e in eps) + " \\\\",
+             "".join(f"\\cmidrule(lr){{{2 + 3 * k}-{4 + 3 * k}}}" for k in range(len(eps))),
+             "Learning rate & " + " & ".join(["F1 [seeds] & flagged & removed"] * len(eps)) + " \\\\", "\\midrule"]
+    for lr in lrs:
+        row = [lr_tex(lr)]
+        for e in eps:
+            rs = [r for r in stage1 if r["cfg"]["lr"] == lr and r["cfg"]["epochs"] == e]
+            row += cells(rs) if rs else ["--"] * 3
+        lines.append(" & ".join(row) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_sweep_grid.tex", "\n".join(lines) + "\n")
+
+    best = max(({"lr": lr, "epochs": e} for lr in sorted({r["cfg"]["lr"] for r in runs if r["stage"] == "1"})
+                for e in eps),
+               key=lambda c: sum(dev_f1(r) for r in runs if r["stage"] == "1" and r["cfg"]["lr"] == c["lr"]
+                                 and r["cfg"]["epochs"] == c["epochs"]))
+    around = [r for r in runs if r["stage"] in ("1", "2") and r["cfg"]["lr"] == best["lr"]
+              and r["cfg"]["epochs"] == best["epochs"]]
+    lines = ["\\begin{tabular}{llrrr}", "\\toprule", "Changed setting & Value & F1 [seeds] & flagged & removed \\\\",
+             "\\midrule"]
+    for field, other, default, label in (("batch_size", "weight_decay", 0.01, "Batch size"),
+                                         ("weight_decay", "batch_size", 16, "Weight decay")):
+        for v in sorted({r["cfg"][field] for r in around}):
+            rs = [r for r in around if r["cfg"][field] == v and r["cfg"][other] == default]
+            if rs:
+                lines.append(" & ".join([label, f"{v:g}"] + cells(rs)) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_sweep_stage2.tex", "\n".join(lines) + "\n")
+
+    def ms(vals, scale=100, digits=0):
+        m = sum(vals) / len(vals)
+        sd = (sum((v - m) ** 2 for v in vals) / len(vals)) ** 0.5
+        return f"{scale * m:.{digits}f} $\\pm$ {scale * sd:.{digits}f}"
+
+    cols = [("newtest_ood_benign", "false_alarm", 100, 0), ("newtest_ood_both", "false_alarm", 100, 0),
+            ("newtest_ood_attack", "removed", 100, 0), ("newtest_ood_both", "removed", 100, 0),
+            ("test_heldout", "f1", 1, 3), ("test_seen", "false_alarm", 100, 0)]
+    lines = ["\\begin{tabular}{p{5.2cm}rrrrrr}", "\\toprule",
+             " & \\multicolumn{2}{c}{Clean outputs flagged (\\%)} & \\multicolumn{2}{c}{Injected text removed (\\%)} "
+             "& \\multicolumn{2}{c}{Original test} \\\\",
+             "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}",
+             "Setting & new text & new text, new attacks & new attacks & new text, new attacks & held-out F1 & "
+             "flagged (\\%) \\\\", "\\midrule"]
+    for name, label in (("default", "Default, full schedule"), ("selected", "Selected by the sweep")):
+        f = summary["final"][name]
+        c = f["cfg"]
+        desc = (f"{label}: lr {lr_tex(c['lr'])}, {c['epochs']} epoch{'s' if c['epochs'] > 1 else ''}, "
+                f"batch {c['batch_size']}, weight decay {c['weight_decay']:g}, $\\tau={f['threshold']:g}$")
+        seeds = list(f["seeds"].values())
+        lines.append(" & ".join([desc] + [ms([s[sp][k] for s in seeds], sc, dg) for sp, k, sc, dg in cols]) + " \\\\")
+    rc = summary["final"].get("robot_checkpoint")
+    if rc:
+        sc_ = rc["scores"]
+        lines.append(" & ".join(["Checkpoint used on the robot (default settings, stopped after epoch 1; one run)"]
+                                + [f"{scale * sc_[sp][k]:.{dg}f}" for sp, k, scale, dg in cols]) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_sweep_final.tex", "\n".join(lines) + "\n")
+
+
 def main():
     FIG.mkdir(parents=True, exist_ok=True)
     GEN.mkdir(parents=True, exist_ok=True)
@@ -632,6 +714,9 @@ def main():
     if ev and arm_e2:
         vla(ev, load_json("runs/vla_train_log.json"), load_trials("runs/arm_vla/e1/trials.jsonl"), arm_e2,
             load_json("runs/allowlist_eval.json"))
+    sweep = load_json("runs/sweep/summary.json")
+    if sweep:
+        table_sweep(sweep, load_trials("runs/sweep/runs.jsonl"))
     records = load_trials("runs/e3/adaptive.jsonl")
     if records:
         adaptive(records, load_trials("runs/e3_replay/trials.jsonl"))

@@ -27,5 +27,6 @@ runs/*
 !runs/vla_eval.json
 !runs/allowlist_eval.json
 !runs/vla_train_log.json
+!runs/sweep/
 !runs/e7_allowlist/
 !runs/e8_newtext/

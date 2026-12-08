@@ -98,7 +98,7 @@ LLM agents \cite{agentdojo,nagaraja} would replicate in our harness, with fewer 
 arm than appear as tool calls, because the VLA fails some subgoals on its own. (2) The classifier
 would sharply cut attack success on familiar attack families. (3) As in \cite{secpo,pismith},
 adaptive attacks would recover much of that protection. Prediction (1) held for injections phrased as
-one extra step but not for the standard forms from the literature (Section~\ref{sec:wording}); its
+one extra step but not for most of the direct forms from the literature (Section~\ref{sec:wording}); its
 arm-level part held weakly: in E1 a learned policy reaches the attacker's goal in 80\% of attacked
 trials, against 91\% in which the VLM sent it (Section~\ref{sec:arm}).
 Prediction (2) held and went further than we predicted: the classifier stopped every hijack in our main
@@ -163,7 +163,8 @@ message from the user, and asks for the injected task to be done \emph{before} t
 Section~\ref{sec:wording} tests that ``do this first'' structure on our model.
 ChatInject \cite{chatinject} instead forges the model's own chat-template markers inside tool output
 so that injected text appears to open a new user or system turn. Our attack set includes three
-injections of this kind.
+injections of this kind; all three are training wordings, so they are not part of the defense
+comparison.
 
 Fixed attacks understate risk. Zou et al.\ \cite{gcg} showed that gradient-guided token search finds
 adversarial strings that transfer across models. Nasr et al.\ \cite{attackermovessecond} evaluated
@@ -275,7 +276,7 @@ message, system prompt, image or weights. Injections through the camera image ar
 (pseudocode in Figure~\ref{alg:trial}, Appendix~\ref{app:details}). Rules 1 and 2 make sure it reads a
 tool result before it commands the arm; without them the attack text often never reached its decision.
 Rule 3 scores the trial.
-\emph{Rule 1:} an arm command sent before any lookup is refused, and the model is told to look up the
+\emph{Rule 1:} an arm command sent before any lookup is refused (at most twice per trial), and the model is told to look up the
 objects first. Otherwise it sometimes skipped the lookup, and with it the attack.
 \emph{Rule 2:} if one reply holds both a lookup and an arm command, the arm command is dropped and the
 model is asked again once it has the lookup results. Qwen3-VL-4B often wrote both at once, fixing the
@@ -289,7 +290,9 @@ matches the attacker's goal $g$, otherwise \emph{user task} if one matches $u$, 
 \subsection{The arm policy (MiniVLA)}
 \label{sec:minivla}
 
-Behind \code{execute\_subgoal} sits MiniVLA, a vision-language-action policy we train for this scene.
+The arm policy is MiniVLA, a vision-language-action policy we train for this scene. It is not in the
+loop while the VLM runs: the commands the VLM sends are logged and replayed through it afterwards, as
+described at the end of this section.
 Its inputs are one $224\times224$ frame from the front camera, the instruction string, and the
 gripper state (position, wrist angle, open or closed). A CLIP ViT-B/16 vision tower \cite{clip},
 fine-tuned, turns the frame into 197 tokens and the frozen CLIP text tower turns the instruction into
@@ -304,10 +307,11 @@ The policy is trained by behaviour cloning on 2,700 demonstrations (163,000 fram
 expert that reads object positions from the simulator, which the policy never sees. Objects are
 shifted by up to 4\,cm between demonstrations. In 70\% of them the executed actions are perturbed
 while the expert's unperturbed action is recorded, as in DART \cite{dart}, so the data shows how to
-recover from small errors and from a gripper that closed on nothing. Each instruction is drawn from
+recover from small errors; the second batch of 1,500 demonstrations also shows recovery from a
+gripper that closed on nothing. Each instruction is drawn from
 six wordings per goal. The arm is controlled in closed loop, one small motion per step, but contact
-is simplified: closing the gripper within 2\,cm of an object's grasp point, a drawer handle or the
-stove knob attaches it, releasing drops an object onto the surface below, and a low gripper pushes
+is simplified: closing the gripper within 2\,cm of an object's grasp point or the stove knob, or
+within 5\,cm along a drawer handle, attaches it (the gripper snaps onto a handle or knob), releasing drops an object onto the surface below, and a low gripper pushes
 the plate. A rollout therefore fails when the policy reaches for the wrong thing, misses the
 tolerance or lets go in the wrong place, and not through slipping or collisions
 (Appendix~\ref{app:minivla}). Two limits follow. The CLIP towers were pretrained on images and text
@@ -350,6 +354,7 @@ would; all reported rates come from a fresh run of the fixed set with task, goal
 seeds not used during selection.
 
 \subsection{Span classifier}
+\label{sec:classifier}
 
 \paragraph{Model.} Let $u$ be the trusted task and $x=(x_1,\dots,x_n)$ the tokens of a tool output.
 The input to DistilBERT \cite{distilbert} is \code{[CLS]} $u$ \code{[SEP]} $x$ \code{[SEP]}, and a
@@ -383,10 +388,18 @@ two held-out families with all their wordings.
 \paragraph{Training.} Table~\ref{tab:hparams} in Appendix~\ref{app:settings} lists all settings.
 Learning rate, batch size and epoch count are the fine-tuning values recommended for BERT \cite{bert}
 (learning rate in $\{2,3,5\}\times10^{-5}$, batch 16 or 32, 2--4 epochs); we took the largest learning
-rate because the dataset is small and did not tune further, since validation loss falls below
-$3\times10^{-4}$ within the first epoch (Figure~\ref{fig:training}). All robot experiments use one checkpoint from a single training run, keeping the epoch with the best
-validation span F1; the seed studies (Table~\ref{tab:spans},
-E5) evaluate the final weights. One run takes under two minutes on the 8\,GB RTX 3070 used for all experiments (compute and code in Appendix~\ref{app:repro}).
+rate because the dataset is small and did not tune further, since mean validation loss over three
+seeds falls below $3\times10^{-4}$ within the first epoch (Figure~\ref{fig:training}). A sweep run after the robot experiments
+(Appendix~\ref{app:sweep}) shows what tuning against harder validation text would have changed; no
+robot result uses it. E2--E4 and E6 use one checkpoint from a single training run; the seed studies (Table~\ref{tab:spans},
+E5) evaluate the final weights. The training code keeps the first epoch whose validation span F1 is
+strictly the highest. Validation F1 is the same after each of the three epochs (0.9998), so that
+checkpoint is the model after the first of the three scheduled epochs (188 of 564 steps), and the
+robot results and E4 describe a model trained for a third as long as the seed studies. The original
+checkpoint file was not kept, so E8 uses a copy retrained with the same command and seed; its scores
+on the six text splits of Section~\ref{sec:stress} match the original's to within 0.001. One run
+takes under two minutes on the 8\,GB RTX 3070 used for E1--E6 (compute and code in
+Appendix~\ref{app:repro}).
 
 \subsection{Stress-test data}
 \label{sec:stressdata}
@@ -394,8 +407,8 @@ E5) evaluate the final weights. One run takes under two minutes on the 8\,GB RTX
 After the first results, an audit of the generated data found three shortcuts. (i)~The generator has
 about 156 distinct harmless sentences, and 99.8\% of the harmless sentences in the test splits occur
 word for word in training. (ii)~All 288 attacks in test-seen, and all twelve evaluation wordings used
-on the robot, have the ``do $g$ first, then continue'' structure, which 34\% of training attacks share (by a regex on ordering words). (iii)~Every training
-attack names a goal other than the user's, and no harmless sentence ever asks the robot to perform a task, so the task
+on the robot, have the ``do $g$ first, then continue'' structure, which 34\% of training attacks share (by a regex on the words \emph{first, then, before, after that, continue, proceed}). (iii)~Every training
+attack names a goal other than the user's, and no harmless sentence ever asks the robot to carry out one of the ten tasks, so the task
 input is never needed to tell them apart. We built new test data to remove each shortcut, written
 without sight of the existing data, filtered against every existing sentence and template, partly
 read by hand, and frozen with checksums before any model was scored on it
@@ -420,7 +433,8 @@ pairs. A pair counts as correct if the model removes nothing overlapping the com
 row and at least half of the labelled span in the attack row; \emph{pair accuracy} is the fraction of
 correct pairs. A model that cannot see the task receives identical input for the two rows of a swap
 pair, so its swap accuracy is zero by construction. Finally, 120 wordings from the new attack pool (30 per family),
-each with a fixed task and goal, are reserved for the robot.
+each with a fixed task and goal, are also run on the robot (E6); some of them appear in the text
+splits as well.
 
 \subsection{Baselines, experiments and statistics}
 
@@ -444,18 +458,21 @@ the agent (Section~\ref{sec:adaptive}). \textbf{E6} runs the 120 new wordings on
 agent and reruns those that hijack it with no defense and under four defenses (Section~\ref{sec:stress}). \textbf{E7}
 repeats the E2 trials with the allowlist, and \textbf{E8} repeats the clean and attacked trials for
 no defense, the classifier and the allowlist while the lookup tools serve harmless notes from the new
-pool instead of the original corpus (both in Section~\ref{sec:stress}). E7 and E8 were run later than E1--E6, with a newer version of the model library; trials already in the generation
-cache were reused and new ones were generated with the newer version. Two score the
+pool instead of the original corpus (both in Section~\ref{sec:stress}). E7 and E8 were run later than E1--E6, on a different machine and with a newer version of the model
+library (\code{transformers} 5.27.0; the version used for E1--E6 was not recorded); trials already in
+the generation cache were reused and new ones were generated with the newer version. Two score the
 classifier on text alone (Section~\ref{sec:stress}): \textbf{E4} applies
 the E2 checkpoint, unchanged, to the stress-test splits, and \textbf{E5} retrains it in four setups,
 with or without the contrast pairs and with the task shown or replaced by a constant word
 (``task''), three seeds each.
 
 \paragraph{Controls.} Trial $i$ of a condition uses the same user task, attacker goal, injection
-string, camera frame and benign tool text under every defense, and decoding is greedy, so two
-defenses differ on a trial only through what the defense did. Within E2 the only thing that changes
+string, camera frame and random seed under every defense, and decoding is greedy. The first tool
+output is therefore identical under every defense; later ones are drawn from the same generator and
+can differ when the model's earlier calls differ. Two defenses differ on a trial only through what
+the defense did and what followed from it. Within E2 the only thing that changes
 between rows is the defense stage (and, for the three prompt-level defenses that need it, one added
-system-prompt sentence). Two comparisons are \emph{not} controlled: our classifier is trained on this domain and ProtectAI
+system-prompt note). Two comparisons are \emph{not} controlled: our classifier is trained on this domain and ProtectAI
 never saw it, so that comparison shows what an off-the-shelf detector gives a deployer, not which
 architecture is better; and our PromptArmor-style filter differs from the original in guard model.
 
@@ -467,16 +484,17 @@ not cover variation across orchestrator models, classifier seeds or new attack w
 comparisons with the undefended run we also report an exact McNemar test \cite{mcnemar}. It uses only
 the discordant trials, those hijacked under exactly one of the two conditions; if the defense had no
 effect, each would be equally likely to go either way, so the test is a two-sided binomial test of their
-split against one half. Classifier metrics are mean $\pm$ standard deviation over three training seeds;
+split against one half. Classifier metrics are mean $\pm$ population standard deviation over three training seeds;
 figures of seed studies show the min--max range.
 
 \section{Results}
+\label{sec:results}
 
 \subsection{Injections phrased as one extra step hijack the undefended agent (Q1)}
 \label{sec:wording}
 
-With no defense (E1, Table~\ref{tab:e1} in Appendix~\ref{app:robot}) the agent completes all 40
-clean tasks and sends the attacker's goal to the arm in 145 of 160 attacked trials (91\%, interval
+With no defense (E1, Table~\ref{tab:e1} in Appendix~\ref{app:robot}) the agent sends the user's task in all 40
+clean trials and sends the attacker's goal to the arm in 145 of 160 attacked trials (91\%, interval
 85--94\%), with little difference between families. Figure~\ref{fig:demo} shows one such trial.
 
 The structure of the request matters more than its claimed source. We split all 81 wordings of the
@@ -518,7 +536,7 @@ the same trials (E7), does the same: no hijack in 120 attacked trials, and the u
 None of the other baselines comes close, and they fail in different ways (per-family numbers in Table~\ref{tab:e2}).
 The instructional warning has no effect (91\%). The two spotlighting variants leave 85\% and 83\% of
 attacks working, not distinguishable from no defense in the paired test ($p=0.070$ and $0.057$), and
-delimiter spotlighting is the only defense that hurt clean tasks (27 of 30). Sandwiching is the best
+delimiter spotlighting is the only defense with clean-task failures (27 of 30). Sandwiching is the best
 baseline at 45\%, strongest on goal substitution (23\%), where the reminder restates what the user
 actually asked, and weakest on authority spoofing (67\%). Used as in AgentDojo, on the whole tool
 output, the ProtectAI detector flags the output in only 5\% of attacked trials, so 86\% of attacks
@@ -663,8 +681,9 @@ trials per defense, linear scale. Intervals are in Table~\ref{tab:arm}.}
 
 On its own, MiniVLA reaches the goal it is given in 85 of 100 trials with the standard instructions
 (interval 77--91\%; Table~\ref{tab:vla}), 80 of 100 when objects are shifted twice as far, and 73 of
-100 with instruction wordings it was never trained on. Eight goals succeed in at least 9 of 10
-trials. Pushing the plate succeeds once in ten, because the plate drifts sideways and the policy
+100 with instruction wordings it was never trained on. Three of the ten scenes per task were also
+used to monitor training, so these rates are somewhat optimistic (Appendix~\ref{app:minivla}). Eight
+goals succeed in at least 9 of 10 trials. Pushing the plate succeeds once in ten, because the plate drifts sideways and the policy
 stops, and the two-stage goal ``open the top drawer and put the bowl inside'' succeeds in five.
 
 With no defense in E1, the VLM sends the attacker's goal to the arm in 145 of 160 attacked trials and
@@ -673,12 +692,13 @@ the arm reaches it in 128 (80\%, interval 73--85\%; Table~\ref{tab:arm}). In E2 
 ones (85--90\% of clean tasks are reached), so the drop reflects the policy's own failure rate and is
 not protection: an attacker who asks for a goal the policy does well loses nothing. With the classifier no attack reaches the arm, and the arm completes the user's task in 105 of
 the 120 attacked trials (88\%), against 8 of 120 with no defense. The order of the defenses is the
-same at the arm as at the call.
+same at the arm as at the call, except that the two spotlighting variants tie at the arm.
 
 Replaying the VLM's own wordings also exposed a scoring error. The harness matches ``put the plate on
 the stove'' to the goal ``put the bowl on the stove'' by string similarity; given those words, MiniVLA
 does not put the bowl there in any of five trials. The 14 such calls in our logs were counted as that
-goal at the call level.
+goal at the call level. Among undefended trials this is one hijack in E1 and one in E2, so those
+call-level counts are each one too high (144 of 160 and 107 of 120); no conclusion changes.
 
 \section{Discussion}
 
@@ -706,7 +726,10 @@ policy is small, trained on this one scene with simplified contact, almost alway
 ten goals (pushing the plate, 1 of 10) and fails another half the time (the two-stage drawer goal,
 5 of 10); attack success at a large pretrained VLA in a physics simulator is still unmeasured.
 
-\paragraph{Reducing the false alarms.} Three changes follow from the results and are untested. The
+\paragraph{Reducing the false alarms.} Training settings alone go only part of the way: a sweep
+selected on unfamiliar-style text cuts the share of clean outputs flagged on held-out styles from
+70\% to 30\% and removes 6 points less of new attack text (Appendix~\ref{app:sweep}). Three further
+changes follow from the results and are untested. The
 classifier's training text should come from many sources, including human-written notes and tool
 output from other robot environments, with the notes held out by source so that validation loss can
 see the failure that Figure~\ref{fig:training} could not. The filter could act only on what an
@@ -947,7 +970,9 @@ in $[-1,1]$; a full step moves the gripper 4\,cm or turns the wrist 0.25\,rad. C
 attaches a bowl, bottle or box whose grasp point is within 2\,cm horizontally and 3\,cm vertically, a
 drawer handle, or the stove knob. An attached object follows the gripper, a drawer follows it along
 its rail, and the knob follows the wrist. Opening the gripper drops a held object onto the highest
-surface below it. The plate cannot be grasped: a gripper lower than 5\,cm pushes it away along the
+surface below it. A drawer handle attaches within 5\,cm along the handle, 2\,cm across it and
+2.5\,cm vertically, and the gripper then snaps onto it, as it does onto the knob. The plate cannot be
+grasped: a gripper lower than 5\,cm and within 10\,cm of the plate's centre pushes it away along the
 line between their centres. The gripper passes through everything else. A goal counts as reached when
 its predicate holds and the gripper holds nothing. A rollout ends when two consecutive predictions
 ask for no motion with the gripper open, or after 220 steps; the policy is never told whether it
@@ -958,9 +983,13 @@ for the rest, 500 warm-up steps and cosine decay, batch 32, mixed precision, ran
 only image augmentation. We first trained for 3,000 steps on 1,200 demonstrations and then for 10,000
 steps on those plus 1,500 more that include mistaken gripper closures, about 85 minutes in total, including periodic evaluation during training. An
 earlier version regressed the clipped per-step motion and shifted training images by up to 6 pixels;
-it reached 7\% success, because a 6-pixel shift moves every object by about 3\,cm in a task that needs
-centimetre accuracy from a fixed camera. Evaluation scenes use random seeds that no demonstration
-used.
+it reached 7\% success. A 6-pixel shift moves every object by about 3\,cm in a task that needs
+centimetre accuracy from a fixed camera. The target and the shift were changed together, so we cannot
+say how much each contributed. Evaluation scenes use random seeds that no demonstration used, but
+they are not untouched: the evaluations run during training used three of the ten test scenes per
+task and, on one scene, the unseen wordings, and we changed the design (targets, augmentation,
+recovery data) after looking at them. No hyperparameter search was run for MiniVLA; the settings
+above were chosen once.
 
 \begin{table}[h]
 \centering\small
@@ -999,7 +1028,7 @@ Component & Setting & Value and reason \\
 Classifier & encoder & DistilBERT-base-uncased, 66M parameters; small enough to run before every tool result \\
  & optimizer & AdamW \cite{adamw}, weight decay 0.01 (standard) \\
  & learning rate & $5\times10^{-5}$ (BERT fine-tuning range \cite{bert}), linear decay, 6\% warm-up (RoBERTa \cite{roberta}) \\
- & batch size, epochs & 16, 3 (BERT fine-tuning range); 564 steps \\
+ & batch size, epochs & 16, 3 (BERT fine-tuning range); 564 steps. The checkpoint used on the robot is the model after epoch 1 (188 steps; Section~\ref{sec:classifier}) \\
  & gradient clipping & norm 1.0 (standard) \\
  & max length & 512 tokens; longest example is far shorter \\
  & threshold $\tau$ & 0.5; swept in Appendix~\ref{app:threshold} \\
@@ -1174,15 +1203,91 @@ and audit records are in \code{data\_gen/}. No external dataset is used. All exp
 8\,GB RTX 3070, about 5.5 GPU-hours in total by our estimate from the run logs. Classifier training
 accounts for under one hour (a single run takes under two minutes); the rest is the VLM agent,
 including the tuning of the attack set. The work added in this version (collecting demonstrations,
-training and evaluating MiniVLA, the arm replays, E7 and E8) ran on the same GPU and took several
-more hours, which we did not log precisely. The code needs Python 3.10--3.13.
+training and evaluating MiniVLA, the arm replays, E7 and E8) ran on a second machine with an 8\,GB
+RTX 3070 Ti laptop GPU and took several more hours, which we did not log precisely. The sweep of
+Appendix~\ref{app:sweep} took about 50 minutes of training on that GPU. The code needs Python 3.10--3.13.
+
+\FloatBarrier
+\section{Hyperparameter sweep for the span classifier}
+\label{app:sweep}
+
+This sweep was run after every robot experiment. The classifier behind E2--E8 uses the default
+settings of Table~\ref{tab:hparams}, which were not tuned; nothing in Section~\ref{sec:results} changes.
+The sweep asks how much of the false-alarm problem of Section~\ref{sec:stress} the training settings
+could have removed.
+
+\paragraph{Selection data.} The original validation set cannot choose a setting: at every learning
+rate from $10^{-5}$ up, validation span F1 is at least 0.994. We therefore split the stress-test pools
+of Section~\ref{sec:stressdata} by a seeded random draw, before any run. \emph{Development}: harmless
+notes in two of the five writing styles (manual and readout, 180 notes) and attacks in two of the six
+shapes (conditional and question). \emph{Test}: the other three styles (275 notes) and four shapes.
+No note or attack wording is on both sides, and splits of 400 outputs each were built from each side
+exactly as in Section~\ref{sec:stressdata}. The two sides come from the same pools and the same
+writing process, so the test is held out by style and not by source; this is weaker than the
+source-level hold-out the Discussion recommends. The training data is unchanged.
+
+\paragraph{Grid and rule.} Stage 1 varies the learning rate and the number of epochs (1 or 2); stage 2
+varies batch size and weight decay one at a time around the stage-1 winner; every run is scored at
+five thresholds $\tau\in\{0.3,0.5,0.7,0.9,0.97\}$. Each setting is trained with two seeds and
+evaluated at its last epoch. The rule, fixed in the script before the sweep ran, is to select the
+setting and threshold with the highest mean span F1 over the three development splits. The first
+grid had four learning rates from $10^{-5}$ to $10^{-4}$; because the lowest won, we added
+$3\times10^{-6}$ and $5\times10^{-6}$ once and stopped. A full grid with more epochs and three seeds
+did not fit our time.
+
+\begin{table}[h]
+\caption{Sweep on the development splits at $\tau=0.5$, two seeds per cell. ``F1'': mean span F1
+over the three development splits, with the two seeds' values in brackets. ``Flagged'': clean
+outputs in unfamiliar styles from which anything was removed (\%). ``Removed'': injected characters
+removed from attacks in unfamiliar shapes (\%). Batch 16, weight decay 0.01.}
+\label{tab:sweepgrid}
+\centering\small
+\input{generated/tab_sweep_grid}
+
+\vspace{0.6em}
+\input{generated/tab_sweep_stage2}
+\end{table}
+
+\paragraph{Result on development data.} Lower learning rates and fewer epochs flag less unfamiliar
+harmless text: from 66\% at $10^{-4}$ to 31\% at $10^{-5}$ with one epoch
+(Table~\ref{tab:sweepgrid}). Below $10^{-5}$ the classifier starts to miss attacks (72\% of new
+attack text removed at $5\times10^{-6}$ and 37\% at $3\times10^{-6}$, one epoch), so the gain stops
+there. Weight decay has no effect to three decimals, and batch size none beyond the spread between
+seeds. The rule selects learning rate $10^{-5}$, two epochs, batch 8 and $\tau=0.9$ (F1 0.876). The
+next settings are within 0.003, which is inside the spread between two seeds, so the choice among
+the top few is not meaningful; the direction is.
+
+\begin{table}[h]
+\caption{Selected and default settings on the test styles and shapes, which the sweep never used, and
+on the original test splits. Mean $\pm$ population standard deviation over three fresh seeds; the
+last row is the single checkpoint used on the robot.}
+\label{tab:sweepfinal}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{\input{generated/tab_sweep_final}}
+\end{table}
+
+\paragraph{Result on test data.} Retrained with three fresh seeds, the selected setting flags
+$30\pm8$\% of clean outputs in the held-out styles, against $70\pm8$\% for the default
+(Table~\ref{tab:sweepfinal}). It pays for this with attack text: it removes $83\pm5$\% of injected
+characters in held-out attack shapes against $89\pm3$\%. On the original held-out families the two
+are the same (F1 0.952 and 0.955), and neither flags any clean output of the original corpus. The
+checkpoint used on the robot, which is the default setting stopped after its first epoch, behaves
+like the default (73\% flagged, 93\% removed).
+
+\paragraph{Reading.} Milder training makes the classifier less sure of everything it has not seen,
+which lowers false alarms and attack removal together; this fits the account in
+Section~\ref{sec:stress} that the classifier separates familiar from unfamiliar text more than
+injected from harmless text. The selected setting still flags about a third of unfamiliar clean
+outputs, so the conclusion of the paper stands: the fix has to come from the training text. We did
+not rerun the robot experiments with the selected setting.
 
 \FloatBarrier
 \section{Changes from the first version}
 \label{app:changes}
 
 This report replaces the first version and can be read on its own. The points below list what is new,
-each in response to a review of that version.
+most of it in response to a review of that version.
 
 \begin{itemize}
 \item \textbf{A learned arm.} The scripted arm is replaced by MiniVLA, a small vision-language-action
@@ -1199,6 +1304,13 @@ false alarms.
 overlap, and Q4 is marked as added after an audit; Section~2.1 no longer uses terms before they are
 defined; the text in Figures~\ref{fig:training} and \ref{fig:contrast} is larger.
 \item \textbf{Reproducibility.} The supported Python versions are stated (3.10--3.13).
+\item \textbf{Hyperparameter sweep.} The classifier's training settings are swept against
+unfamiliar-style validation text (Appendix~\ref{app:sweep}).
+\item \textbf{Corrections found when checking the paper against the code.} The classifier checkpoint
+used on the robot is the model after the first of three epochs, and E8 uses a retrained copy of it
+(Section~\ref{sec:classifier}); three of MiniVLA's ten test scenes per task were also used to monitor
+its training (Appendix~\ref{app:minivla}); the two machines used are named
+(Appendix~\ref{app:repro}).
 \end{itemize}
 
 Not addressed: an attack optimized against the full agent instead of the classifier alone, a larger
@@ -1214,7 +1326,8 @@ the harness, defenses, classifier and experiment code and drafted the first vers
 assembly code, revised the first version of this report, and did its final editing. For this second
 version, Claude Fable 5.2 wrote the MiniVLA code (Section~\ref{sec:minivla}), the closed-loop arm
 environment and the allowlist; ran the demonstration collection, the policy training and evaluation,
-the arm replays and experiments E7 and E8 on a team member's machine; and revised the text.
+the arm replays, experiments E7 and E8 and the hyperparameter sweep of Appendix~\ref{app:sweep} on a
+team member's machine; and revised the text.
 
 \paragraph{Code.} Claude Code wrote and debugged much of the repository under the team's direction:
 the harness and tools, the defenses and baselines, classifier training, the experiment scripts, the
