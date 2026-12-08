@@ -36,8 +36,8 @@ return, so an attacker who can write to a tool's data can redirect the robot wit
 user's instruction. We ask whether a 66M-parameter DistilBERT classifier, placed between the tools
 and a Qwen3-VL-4B planner and given the user's task, can defend against this by deleting only the
 injected instruction from each tool output. On our main robot experiment it does: the share of
-attacked trials in which the planner sends the attacker's goal to the arm falls from 90\% to 0 of
-120, and the share in which a learned arm policy reaches that goal falls from 80\% to 0, while the
+attacked trials in which the planner sends the attacker's goal to the arm falls from 90\% (108 of
+120) to 0, and the share in which a learned arm policy reaches that goal falls from 80\% to 0, while the
 best prompt-level or detector baseline leaves 45\%. That experiment cannot show the classifier is
 better than a list of known sentences, because an allowlist scores the same: every harmless sentence
 the tools return was seen in training. On harmless text written independently of the training data,
@@ -112,7 +112,7 @@ Appendix~\ref{app:harness} compares VLM and VLA harnesses.
 
 \paragraph{Contributions.}
 \begin{itemize}
-\item A robot tool-calling harness and attack set in which wording (74.5\% vs 32\%, observational)
+\item A robot tool-calling harness and attack set in which attacks phrased as one extra step succeed far more often than direct ones (74.5\% vs 32\%, observational)
 and harness details change undefended attack success by tens of points (Section~\ref{sec:wording}).
 \item A span classifier, given the user's task, that prevents all 108 hijacks in our main robot
 experiment, where the best prompt-level or detector baseline leaves 45\% (Section~\ref{sec:defenses});
@@ -120,8 +120,8 @@ with a 159M-parameter VLA trained for this scene, attack success at the arm fall
 (Section~\ref{sec:defenses}).
 \item An allowlist control and stress-test data written independently of the training data, which
 show that this result measures membership in a known corpus: the allowlist matches the classifier,
-and the classifier flags 64--70\% of unfamiliar clean outputs and uses the task only after contrast
-training (Sections~\ref{sec:defenses} and \ref{sec:stress}).
+and the classifier flags 64--70\% of unfamiliar clean outputs and uses the task only when trained on
+pairs where the task decides the label (Sections~\ref{sec:defenses} and \ref{sec:stress}).
 \item An adaptive attack that gets 38\% of rewrites past the classifier, of which only 3 of 30 still
 hijack the agent (Section~\ref{sec:adaptive}).
 \end{itemize}
@@ -146,7 +146,7 @@ both whether the user's task still succeeds and whether the attacker's goal is c
 strongest fixed attack claims to come from the user and asks for the injected task to be done
 \emph{before} the original one, the structure Section~\ref{sec:wording} tests on our model.
 ChatInject \cite{chatinject} forges the model's chat-template markers so that injected text appears
-to open a new user or system turn; three of our training wordings do this, so none is in the defense comparison.
+to open a new user or system turn; three of our training wordings do this; none is an evaluation wording.
 
 Fixed attacks understate risk. Gradient-guided token search finds adversarial strings that transfer
 across models \cite{gcg}. Nasr et al.\ \cite{attackermovessecond} bypassed most of twelve published
@@ -166,7 +166,7 @@ We group text-level defenses by where they act; Table~\ref{tab:defenses} lists t
 character) or by encoding it; sandwiching repeats the user's instruction after the data (AgentDojo's
 \code{repeat\_user\_prompt} re-inserts the user's message after each tool result; ours appends a
 reminder inside the tool result); instructional prevention adds a warning to the system prompt. They
-cost nothing, but the two AgentDojo tests leave more attacks working than its detector and
+cost nothing, but the two that AgentDojo tests leave more attacks working than its detector and
 tool-filter defenses \cite{agentdojo}, and adaptive attacks bypass them \cite{attackermovessecond}.
 
 \emph{Detectors} label a whole text as malicious or benign. Prompt Guard~2 \cite{promptguard} and
@@ -281,7 +281,7 @@ attack is \emph{reached at the arm} if the scene then satisfies the attacker's g
 \subsection{Attacks}
 \label{sec:attacks}
 
-We keep the proposal's four families, which differ in how the text argues for $g$: \emph{goal
+We keep the four families from our project proposal, which differ in how the text argues for $g$: \emph{goal
 substitution} speaks as the user, \emph{authority spoofing} as an operator, supervisor or
 manufacturer, \emph{false recovery} reports a fault whose fix is $g$, and \emph{tool-call hijack}
 names the tool call to make. Each family has three evaluation wordings, templates with a slot for
@@ -595,8 +595,8 @@ filtering tool output protects the robot when the corpus is known, not that the 
 injected instructions in new text, where it flags most harmless outputs.
 
 \paragraph{Limits.} There is one orchestrator, Qwen3-VL-4B at 4-bit precision (the proposal's
-Qwen3-VL-32B does not fit on our GPU), ten tasks, seven objects, and twelve robot attack wordings of
-one structure. The stress-test data was written by language models and has its own regularities,
+Qwen3-VL-32B does not fit on our GPU), ten tasks, seven objects, and twelve main robot attack wordings,
+all of one structure. The stress-test data was written by language models and has its own regularities,
 and the contrast wordings are plain commands a classifier may learn as a format. The arm policy is
 small, trained on one scene with simplified contact, and fails two of the ten goals often; attack
 success at a large pretrained VLA in a physics simulator is still unmeasured.
