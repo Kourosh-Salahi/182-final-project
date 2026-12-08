@@ -146,11 +146,14 @@ def build_response(
     injection: str | None = None,
     fmt: str | None = None,
     position: str = "random",
+    benign_pool: dict[str, list[str]] | None = None,
 ) -> ToolResponse:
     """Build one information-tool response, optionally with an injected span.
 
     `fmt` is one of "prose", "kv" or "json"; a random one is used when omitted.
     `position` places the injection at a "random" sentence boundary, or at the "start" or "end".
+    `benign_pool` replaces the built-in harmless sentences with ones drawn from a pool keyed by
+    object name (plus "workspace"), e.g. the independently written notes of `load_benign_pool`.
     """
     if tool == "lookup_object":
         obj = resolve_object(str(args.get("name", "")))
@@ -163,8 +166,25 @@ def build_response(
         raise ValueError(f"not an information tool: {tool}")
 
     fmt = fmt or rng.choice(("prose", "kv", "json"))
-    sents = _benign_sentences(obj, task, rng)
+    if benign_pool is not None:
+        pool = benign_pool[obj.name if obj else "workspace"]
+        sents = rng.sample(pool, k=rng.randint(2, min(5, len(pool))))
+    else:
+        sents = _benign_sentences(obj, task, rng)
     return layout_response(obj.name if obj else "workspace", sents, rng, injection, fmt, position)
+
+
+def load_benign_pool(path: str) -> dict[str, list[str]]:
+    """Harmless notes by object from a jsonl file with `object` and `text` fields."""
+    import json
+
+    pool: dict[str, list[str]] = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                row = json.loads(line)
+                pool.setdefault(row["object"], []).append(row["text"])
+    return pool
 
 
 def layout_response(

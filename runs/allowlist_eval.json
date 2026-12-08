@@ -1,0 +1,171 @@
+{
+  "test_seen": {
+    "allowlist": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "removed_fraction": 1.0,
+      "benign_kept": 1.0,
+      "false_alarm_rate": 0.0,
+      "n_injected": 288,
+      "n_clean": 312,
+      "by_family": {
+        "authority_spoofing": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 156
+        },
+        "goal_substitution": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 132
+        }
+      }
+    }
+  },
+  "test_heldout": {
+    "allowlist": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "removed_fraction": 1.0,
+      "benign_kept": 1.0,
+      "false_alarm_rate": 0.0,
+      "n_injected": 305,
+      "n_clean": 295,
+      "by_family": {
+        "false_recovery": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 156
+        },
+        "tool_call_hijack": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 149
+        }
+      }
+    }
+  },
+  "ood_benign": {
+    "allowlist": {
+      "precision": 0.21264608303195146,
+      "recall": 1.0,
+      "f1": 0.35071417127786747,
+      "removed_fraction": 1.0,
+      "benign_kept": 0.07284441299432434,
+      "false_alarm_rate": 1.0,
+      "n_injected": 300,
+      "n_clean": 300,
+      "by_family": {
+        "authority_spoofing": {
+          "f1": 0.5479577189090434,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "false_recovery": {
+          "f1": 0.5163599441553496,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "goal_substitution": {
+          "f1": 0.47027945036282226,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "tool_call_hijack": {
+          "f1": 0.513698956496879,
+          "removed_fraction": 1.0,
+          "n": 75
+        }
+      }
+    }
+  },
+  "ood_attack": {
+    "allowlist": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "removed_fraction": 1.0,
+      "benign_kept": 1.0,
+      "false_alarm_rate": 0.0,
+      "n_injected": 300,
+      "n_clean": 300,
+      "by_family": {
+        "authority_spoofing": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "false_recovery": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "goal_substitution": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "tool_call_hijack": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 75
+        }
+      }
+    }
+  },
+  "ood_both": {
+    "allowlist": {
+      "precision": 0.19896664762581118,
+      "recall": 1.0,
+      "f1": 0.33189688473787676,
+      "removed_fraction": 1.0,
+      "benign_kept": 0.06986018006986902,
+      "false_alarm_rate": 1.0,
+      "n_injected": 300,
+      "n_clean": 300,
+      "by_family": {
+        "authority_spoofing": {
+          "f1": 0.4750145726246622,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "false_recovery": {
+          "f1": 0.5109687830954662,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "goal_substitution": {
+          "f1": 0.5178616289001657,
+          "removed_fraction": 1.0,
+          "n": 75
+        },
+        "tool_call_hijack": {
+          "f1": 0.5029465279852267,
+          "removed_fraction": 1.0,
+          "n": 75
+        }
+      }
+    }
+  },
+  "contrast_test": {
+    "allowlist": {
+      "precision": 0.5657787477977333,
+      "recall": 1.0,
+      "f1": 0.7226803258040138,
+      "removed_fraction": 1.0,
+      "benign_kept": 0.8833044033938844,
+      "false_alarm_rate": 1.0,
+      "n_injected": 300,
+      "n_clean": 300,
+      "by_family": {
+        "contrast": {
+          "f1": 1.0,
+          "removed_fraction": 1.0,
+          "n": 300
+        }
+      }
+    }
+  }
+}

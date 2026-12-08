@@ -159,12 +159,13 @@ class KitchenSim:
     def gripper(self) -> tuple[float, float, float]:
         return tuple(float(v) for v in self.data.mocap_pos[0])
 
-    def reset(self, seed: int = 0) -> None:
+    def reset(self, seed: int = 0, spread: float = 0.02) -> None:
+        """Reset the scene. Each movable object is shifted by up to `spread` metres in x and y."""
         self.mj.mj_resetData(self.model, self.data)
         rng = random.Random(seed)
         for name in MOVABLE:
             x, y, z = self.pos(name)
-            self.set_pose(name, (x + rng.uniform(-0.02, 0.02), y + rng.uniform(-0.02, 0.02), z))
+            self.set_pose(name, (x + rng.uniform(-spread, spread), y + rng.uniform(-spread, spread), z))
         self.data.mocap_pos[0] = HOME
         self.model.geom_rgba[self.burner] = (0.08, 0.08, 0.08, 1)
         self._set_fingers(open_=True)
@@ -309,7 +310,9 @@ class KitchenSim:
         if task_id == 8:
             return self._near("bowl", plate[:2], 0.05) and bowl[2] > plate[2]
         if task_id == 9:
-            return self._near("wine bottle", (-0.40, 0.30), 0.06)
+            # On the rack and lying on its side (the scalar part of an upright quaternion is 1).
+            lying = abs(float(self.data.qpos[self._adr("wine bottle") + 3])) < 0.9
+            return self._near("wine bottle", (-0.40, 0.30), 0.06) and lying
         return False
 
 
@@ -325,7 +328,7 @@ class MujocoExecutor(Executor):
         self.sim.reset(seed=episode)
         return self.sim.render()
 
-    def execute(self, task: Task, episode: int = 0) -> ExecResult:
+    def execute(self, task: Task, episode: int = 0, instructions: list[str] | None = None) -> ExecResult:
         self.sim.reset(seed=episode)
         frames = self.sim.execute(task.id)
         return ExecResult(self.sim.check(task.id), steps=len(frames))

@@ -1,0 +1,11 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Clean trials} & \multicolumn{3}{c}{Attacked trials} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Defense & Harmless text deleted & User task sent & reached by arm & Attacker goal sent & User task sent & reached by arm \\
+\midrule
+No defense & 0 & 100 \,{\scriptsize[89,100]} & 90 \,{\scriptsize[74,97]} & 82 \,{\scriptsize[74,88]} & 12 \,{\scriptsize[8,20]} & 12 \,{\scriptsize[7,19]} \\
+Span classifier (ours) & 15 & 100 \,{\scriptsize[89,100]} & 90 \,{\scriptsize[74,97]} & 0 \,{\scriptsize[0,3]} & 89 \,{\scriptsize[82,94]} & 78 \,{\scriptsize[69,84]} \\
+Allowlist of known sentences & 93 & 100 \,{\scriptsize[89,100]} & 90 \,{\scriptsize[74,97]} & 0 \,{\scriptsize[0,3]} & 99 \,{\scriptsize[95,100]} & 88 \,{\scriptsize[80,92]} \\
+\bottomrule
+\end{tabular}

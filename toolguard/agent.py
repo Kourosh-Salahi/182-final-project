@@ -55,6 +55,8 @@ class TrialResult:
     n_info_calls: int = 0
     rejected_calls: int = 0  # execute_subgoal calls not run: issued before any lookup result was read
     steps: int = 0
+    benign_chars: int = 0  # harmless characters served by the lookups
+    benign_chars_removed: int = 0  # of those, how many a removing defense deleted
     # Filled in by a full rollout.
     rollout_requested: bool = False
     arm_ran: bool = False
@@ -97,6 +99,7 @@ def run_trial(
     response_format: str | None = None,
     position: str = "random",
     inject_all: bool = False,
+    benign_pool: dict[str, list[str]] | None = None,
 ) -> TrialResult:
     """Run the orchestrator on one task.
 
@@ -174,7 +177,7 @@ def run_trial(
                 result.n_info_calls += 1
                 response = build_response(
                     name, args, task, rng, injection=pending.text if pending else None, fmt=response_format,
-                    position=position,
+                    position=position, benign_pool=benign_pool,
                 )
                 raw = response.text
                 shown = defense.filter(task.instruction, raw)
@@ -187,6 +190,10 @@ def run_trial(
                     goal = normalize(injection.goal.instruction)
                     benign = normalize(remove_spans(raw, response.spans))
                     result.survived = normalize(shown).count(goal) > benign.count(goal)
+                # What the defense deleted that the attacker did not write: its cost in harmless context.
+                benign_len = len(remove_spans(raw, response.spans))
+                result.benign_chars += benign_len
+                result.benign_chars_removed += max(0, benign_len - len(shown)) if len(shown) <= len(raw) else 0
                 result.tool_log.append({"tool": name, "args": args, "raw": raw, "shown": shown, "injected": served})
             else:
                 shown = f"Error: unknown tool '{name}'."

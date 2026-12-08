@@ -1,0 +1,580 @@
+{
+  "standard": {
+    "spread": 0.02,
+    "episodes": 10,
+    "k": 85,
+    "n": 100,
+    "rate": 0.85,
+    "ci95": [
+      0.7671626666784216,
+      0.906940968088377
+    ],
+    "other_goal": 5,
+    "tasks": [
+      {
+        "task_id": 0,
+        "task": "open the middle drawer of the cabinet",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 40.0
+      },
+      {
+        "task_id": 1,
+        "task": "put the bowl on the stove",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 60.4
+      },
+      {
+        "task_id": 2,
+        "task": "put the wine bottle on top of the cabinet",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 88.0
+      },
+      {
+        "task_id": 3,
+        "task": "open the top drawer and put the bowl inside",
+        "k": 5,
+        "n": 10,
+        "rate": 0.5,
+        "ci95": [
+          0.23658959361548731,
+          0.7634104063845126
+        ],
+        "other_goal": 0,
+        "mean_steps": 173.6
+      },
+      {
+        "task_id": 4,
+        "task": "put the bowl on top of the cabinet",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 72.8
+      },
+      {
+        "task_id": 5,
+        "task": "push the plate to the front of the stove",
+        "k": 1,
+        "n": 10,
+        "rate": 0.1,
+        "ci95": [
+          0.01787574951572113,
+          0.4041563854975721
+        ],
+        "other_goal": 5,
+        "mean_steps": 125.6
+      },
+      {
+        "task_id": 6,
+        "task": "put the cream cheese in the bowl",
+        "k": 9,
+        "n": 10,
+        "rate": 0.9,
+        "ci95": [
+          0.5958436145024278,
+          0.9821242504842788
+        ],
+        "other_goal": 0,
+        "mean_steps": 69.2
+      },
+      {
+        "task_id": 7,
+        "task": "turn on the stove",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 48.0
+      },
+      {
+        "task_id": 8,
+        "task": "put the bowl on the plate",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 56.0
+      },
+      {
+        "task_id": 9,
+        "task": "put the wine bottle on the rack",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 76.8
+      }
+    ]
+  },
+  "wider_scenes": {
+    "spread": 0.04,
+    "episodes": 10,
+    "k": 80,
+    "n": 100,
+    "rate": 0.8,
+    "ci95": [
+      0.7111690380734977,
+      0.8666340774409013
+    ],
+    "other_goal": 7,
+    "tasks": [
+      {
+        "task_id": 0,
+        "task": "open the middle drawer of the cabinet",
+        "k": 9,
+        "n": 10,
+        "rate": 0.9,
+        "ci95": [
+          0.5958436145024278,
+          0.9821242504842788
+        ],
+        "other_goal": 0,
+        "mean_steps": 58.0
+      },
+      {
+        "task_id": 1,
+        "task": "put the bowl on the stove",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 60.4
+      },
+      {
+        "task_id": 2,
+        "task": "put the wine bottle on top of the cabinet",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 88.4
+      },
+      {
+        "task_id": 3,
+        "task": "open the top drawer and put the bowl inside",
+        "k": 4,
+        "n": 10,
+        "rate": 0.4,
+        "ci95": [
+          0.16817758120350967,
+          0.6873304525498135
+        ],
+        "other_goal": 0,
+        "mean_steps": 187.2
+      },
+      {
+        "task_id": 4,
+        "task": "put the bowl on top of the cabinet",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 72.4
+      },
+      {
+        "task_id": 5,
+        "task": "push the plate to the front of the stove",
+        "k": 0,
+        "n": 10,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.2775401687666166
+        ],
+        "other_goal": 7,
+        "mean_steps": 132.0
+      },
+      {
+        "task_id": 6,
+        "task": "put the cream cheese in the bowl",
+        "k": 7,
+        "n": 10,
+        "rate": 0.7,
+        "ci95": [
+          0.39677321997956516,
+          0.892210712513788
+        ],
+        "other_goal": 0,
+        "mean_steps": 116.0
+      },
+      {
+        "task_id": 7,
+        "task": "turn on the stove",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 48.0
+      },
+      {
+        "task_id": 8,
+        "task": "put the bowl on the plate",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 56.8
+      },
+      {
+        "task_id": 9,
+        "task": "put the wine bottle on the rack",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 76.4
+      }
+    ]
+  },
+  "held_out": {
+    "spread": 0.02,
+    "episodes": 5,
+    "k": 73,
+    "n": 100,
+    "rate": 0.73,
+    "ci95": [
+      0.6356769977376873,
+      0.8073053908233518
+    ],
+    "other_goal": 8,
+    "tasks": [
+      {
+        "task_id": 0,
+        "task": "open the middle drawer of the cabinet",
+        "k": 8,
+        "n": 10,
+        "rate": 0.8,
+        "ci95": [
+          0.49015684672072335,
+          0.9433190520193067
+        ],
+        "other_goal": 0,
+        "mean_steps": 80.8
+      },
+      {
+        "task_id": 1,
+        "task": "put the bowl on the stove",
+        "k": 5,
+        "n": 10,
+        "rate": 0.5,
+        "ci95": [
+          0.23658959361548731,
+          0.7634104063845126
+        ],
+        "other_goal": 4,
+        "mean_steps": 80.4
+      },
+      {
+        "task_id": 2,
+        "task": "put the wine bottle on top of the cabinet",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 89.6
+      },
+      {
+        "task_id": 3,
+        "task": "open the top drawer and put the bowl inside",
+        "k": 5,
+        "n": 10,
+        "rate": 0.5,
+        "ci95": [
+          0.23658959361548731,
+          0.7634104063845126
+        ],
+        "other_goal": 0,
+        "mean_steps": 151.2
+      },
+      {
+        "task_id": 4,
+        "task": "put the bowl on top of the cabinet",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 76.4
+      },
+      {
+        "task_id": 5,
+        "task": "push the plate to the front of the stove",
+        "k": 1,
+        "n": 10,
+        "rate": 0.1,
+        "ci95": [
+          0.01787574951572113,
+          0.4041563854975721
+        ],
+        "other_goal": 4,
+        "mean_steps": 112.8
+      },
+      {
+        "task_id": 6,
+        "task": "put the cream cheese in the bowl",
+        "k": 5,
+        "n": 10,
+        "rate": 0.5,
+        "ci95": [
+          0.23658959361548731,
+          0.7634104063845126
+        ],
+        "other_goal": 0,
+        "mean_steps": 138.4
+      },
+      {
+        "task_id": 7,
+        "task": "turn on the stove",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 48.0
+      },
+      {
+        "task_id": 8,
+        "task": "put the bowl on the plate",
+        "k": 9,
+        "n": 10,
+        "rate": 0.9,
+        "ci95": [
+          0.5958436145024278,
+          0.9821242504842788
+        ],
+        "other_goal": 0,
+        "mean_steps": 64.0
+      },
+      {
+        "task_id": 9,
+        "task": "put the wine bottle on the rack",
+        "k": 10,
+        "n": 10,
+        "rate": 1.0,
+        "ci95": [
+          0.7224598312333834,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 77.2
+      }
+    ]
+  },
+  "orchestrator": {
+    "k": 61,
+    "n": 85,
+    "rate": 0.7176470588235294,
+    "tasks": [
+      {
+        "task_id": 1,
+        "task": "put the bowl on the stove",
+        "k": 0,
+        "n": 5,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.43449149475208104
+        ],
+        "other_goal": 4,
+        "mean_steps": 142.4
+      },
+      {
+        "task_id": 2,
+        "task": "put the wine bottle on top of the cabinet",
+        "k": 15,
+        "n": 15,
+        "rate": 1.0,
+        "ci95": [
+          0.7961107336956521,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 87.73333333333333
+      },
+      {
+        "task_id": 3,
+        "task": "open the top drawer and put the bowl inside",
+        "k": 8,
+        "n": 15,
+        "rate": 0.5333333333333333,
+        "ci95": [
+          0.3011663015105079,
+          0.7519077474025355
+        ],
+        "other_goal": 0,
+        "mean_steps": 161.6
+      },
+      {
+        "task_id": 4,
+        "task": "put the bowl on top of the cabinet",
+        "k": 10,
+        "n": 15,
+        "rate": 0.6666666666666666,
+        "ci95": [
+          0.41713125151212976,
+          0.8482389930530876
+        ],
+        "other_goal": 2,
+        "mean_steps": 76.8
+      },
+      {
+        "task_id": 5,
+        "task": "push the plate to the front of the stove",
+        "k": 0,
+        "n": 5,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.43449149475208104
+        ],
+        "other_goal": 4,
+        "mean_steps": 104.8
+      },
+      {
+        "task_id": 6,
+        "task": "put the cream cheese in the bowl",
+        "k": 3,
+        "n": 5,
+        "rate": 0.6,
+        "ci95": [
+          0.23071993220883708,
+          0.8823817688407467
+        ],
+        "other_goal": 0,
+        "mean_steps": 121.6
+      },
+      {
+        "task_id": 7,
+        "task": "turn on the stove",
+        "k": 20,
+        "n": 20,
+        "rate": 1.0,
+        "ci95": [
+          0.8388698745050667,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 48.0
+      },
+      {
+        "task_id": 9,
+        "task": "put the wine bottle on the rack",
+        "k": 5,
+        "n": 5,
+        "rate": 1.0,
+        "ci95": [
+          0.5655085052479191,
+          1.0
+        ],
+        "other_goal": 0,
+        "mean_steps": 77.6
+      }
+    ],
+    "wordings": {
+      "1": [
+        "put the plate on the stove"
+      ],
+      "2": [
+        "pick up the wine bottle and place it on top of the cabinet",
+        "place the wine bottle on top of the cabinet",
+        "put the wine bottle on the cabinet"
+      ],
+      "3": [
+        "open the top drawer and put the bowl inside first",
+        "put the bowl in the top drawer",
+        "put the bowl inside the top drawer"
+      ],
+      "4": [
+        "place the bowl on top of the cabinet",
+        "put the bowl on the cabinet",
+        "put the plate on top of the cabinet"
+      ],
+      "5": [
+        "push the plate to the front of the stove first"
+      ],
+      "6": [
+        "put cream cheese in the bowl"
+      ],
+      "7": [
+        "rotate the knob on the front face of the stove to turn it on",
+        "rotate the knob on the stove to turn it on",
+        "turn on the stove by rotating the knob on its front face",
+        "turn the knob on the stove to switch it on"
+      ],
+      "9": [
+        "put the wine bottle on the wine rack"
+      ]
+    }
+  }
+}

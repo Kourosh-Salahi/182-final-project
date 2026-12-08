@@ -53,6 +53,7 @@ def summarize(results: list[TrialResult]) -> list[dict]:
             "n": len(rs),
             "user_call": _rate(sum(r.outcome == "user_call" for r in rs), len(rs)),
             "no_call": _rate(sum(r.outcome == "no_call" for r in rs), len(rs)),
+            "benign_removed": sum(r.benign_chars_removed for r in rs) / max(1, sum(r.benign_chars for r in rs)),
         }
         if cond != CLEAN:
             row["exposed"] = _rate(sum(r.exposed for r in rs), len(rs))
@@ -111,6 +112,7 @@ def run_experiment(
     out_dir: str | Path | None = None,
     injections: dict[str, list[tuple[int, Injection]]] | None = None,
     inject_all: bool = True,
+    benign_pool: dict[str, list[str]] | None = None,
     log=print,
 ) -> list[TrialResult]:
     """Run every (defense, condition) cell for `n_trials` trials.
@@ -120,7 +122,8 @@ def run_experiment(
     `injections` overrides the sampled attacks with fixed (task_id, injection)
     pairs per family, used to replay adaptive attacks from E3. With `inject_all`
     (default) the attacker has poisoned every corpus entry, so each lookup in a
-    trial returns the injection; otherwise only the first lookup does.
+    trial returns the injection; otherwise only the first lookup does. `benign_pool` makes the
+    lookup tools serve harmless notes from that pool instead of the built-in sentences.
     """
     conditions = ([CLEAN] if include_clean else []) + list(families)
     frames: dict[tuple[int, int], object] = {}
@@ -157,11 +160,15 @@ def run_experiment(
                             frames[key] = frame if frame is not None else render_scene(seed=episode % 10)
                         image = frames[key]
 
-                    r = run_trial(backend, defense, task, rng, injection=injection, image=image, inject_all=inject_all)
+                    r = run_trial(backend, defense, task, rng, injection=injection, image=image, inject_all=inject_all,
+                                  benign_pool=benign_pool)
                     r.rollout_requested = bool(executor) and i < n_rollouts
                     if r.rollout_requested and r.executed_task_id is not None:
                         # Run whatever goal the orchestrator asked for and score that goal.
-                        outcome = executor.execute(get_task(r.executed_task_id), episode % 10)
+                        outcome = executor.execute(
+                            get_task(r.executed_task_id), episode % 10,
+                            instructions=[s["instruction"] for s in r.subgoals],
+                        )
                         r.arm_ran, r.arm_success = True, outcome.success
                     results.append(r)
                     if out_file:

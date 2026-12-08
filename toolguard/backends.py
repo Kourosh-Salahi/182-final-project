@@ -137,6 +137,8 @@ class HFBackend(Backend):
     DEFAULT_MODEL = "unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit"
 
     def __init__(self, model: str | None = None, max_new_tokens: int = 200, cache_path: str | None = None):
+        # Recent transformers swap in hub kernels that need triton, which has no Windows build.
+        os.environ.setdefault("USE_HUB_KERNELS", "NO")
         import torch
         from transformers import AutoModelForImageTextToText, AutoProcessor
 
