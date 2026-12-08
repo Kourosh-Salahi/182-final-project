@@ -37,8 +37,8 @@ from 90\% to 0 of 120 trials at the tool call, and from 80\% to 0 at the arm, wh
 prompt-level or detector baseline leaves 45\%. Second, that experiment cannot show the classifier is better than
 a list of known sentences: an allowlist baseline scores the same, because every harmless sentence the
 tools return was seen in training. Third, when the tools return harmless text written independently
-of the training data, the classifier alters 64--70\% of clean outputs, and it ignores the user's
-task unless trained on pairs in which the task decides whether a sentence is an attack. The
+of the training data, the classifier alters 64--70\% of clean outputs, and it makes almost no use of
+the user's task unless trained on pairs in which the task decides whether a sentence is an attack. The
 classifier is therefore a working filter for a fixed tool corpus and not yet a detector of injected
 instructions in new text.
 \end{abstract}
@@ -99,12 +99,12 @@ arm than appear as tool calls, because the VLA fails some subgoals on its own. (
 would sharply cut attack success on familiar attack families. (3) As in \cite{secpo,pismith},
 adaptive attacks would recover much of that protection. Prediction (1) held for injections phrased as
 one extra step but not for the standard forms from the literature (Section~\ref{sec:wording}); its
-arm-level part held weakly: a learned policy reaches the attacker's goal in 80\% of trials against
-91\% of calls (Section~\ref{sec:arm}).
+arm-level part held weakly: in E1 a learned policy reaches the attacker's goal in 80\% of attacked
+trials, against 91\% in which the VLM sent it (Section~\ref{sec:arm}).
 Prediction (2) held and went further than we predicted: the classifier stopped every hijack in our main
 robot experiment, including those from the two attack families it never saw (Section~\ref{sec:defenses}).
 The stress tests then showed that this result rests on harmless text seen in training and that the
-classifier ignores the user's task (Section~\ref{sec:stress}). Prediction (3) is not settled: a
+classifier makes almost no use of the user's task (Section~\ref{sec:stress}). Prediction (3) is not settled: a
 black-box search got 38\% of attacks past the classifier, but few of them still hijacked the agent
 (Section~\ref{sec:adaptive}).
 
@@ -126,14 +126,14 @@ observational) and harness details such as which lookup is poisoned change undef
 by tens of points (Section~\ref{sec:wording}).
 \item A span classifier, given the user's task, that prevents all 108 hijacks in our main robot
 experiment, where the best prompt-level or detector baseline leaves 45\% (Section~\ref{sec:defenses}); it turns out
-not to use the task (Section~\ref{sec:stress}).
-\item Stress-test data written without sight of the training data, showing that the classifier flags 64--70\% of unfamiliar
-clean outputs and ignores the task, and contrast training that makes it use the task
+to make almost no use of the task (Section~\ref{sec:stress}).
+\item Stress-test data written independently of the training data, showing that the classifier flags 64--70\% of unfamiliar
+clean outputs and makes almost no use of the task, and contrast training that makes it use the task
 (Section~\ref{sec:stress}).
-\item An adaptive attack that gets 38\% of rewrites past the classifier but hijacks the agent in only
-3 of 80 attempts (Section~\ref{sec:adaptive}).
+\item An adaptive attack that gets 38\% of rewrites past the classifier, of which only 3 of 30 still
+hijack the agent (Section~\ref{sec:adaptive}).
 \item A 159M-parameter VLA trained for this scene on an 8\,GB GPU, and attack success measured at the
-arm: 80\% undefended against 91\% at the call, and 0 with the classifier (Section~\ref{sec:arm}).
+arm: in E2, 80\% undefended against 90\% at the call, and 0 with the classifier (Section~\ref{sec:arm}).
 \item An allowlist baseline that matches the classifier on the main experiment, which shows that the
 experiment measures corpus membership and not injection detection, and a robot experiment with
 unfamiliar harmless tool text in which both filters still stop every hijack while deleting 15\% and
@@ -294,8 +294,9 @@ Its inputs are one $224\times224$ frame from the front camera, the instruction s
 gripper state (position, wrist angle, open or closed). A CLIP ViT-B/16 vision tower \cite{clip},
 fine-tuned, turns the frame into 197 tokens and the frozen CLIP text tower turns the instruction into
 up to 77; eight learned queries attend to these tokens and to a gripper-state token in a four-layer
-transformer decoder, and each query is regressed with an $L_1$ loss to one target: where the gripper
-should be after that control step and whether it is closed. Predicting several steps at once follows
+transformer decoder, and each query is regressed with an $L_1$ loss to one five-number target: the gripper
+position and wrist angle that the expert's action at that control step was meant to reach, and the
+gripper command ($\pm1$, open or closed). Predicting several steps at once follows
 ACT \cite{act}; the first four are executed before the policy looks again. The model has 159M
 parameters, 96M of them trained, and a forward pass takes 26\,ms on our GPU.
 
@@ -326,7 +327,9 @@ We keep the proposal's four families, which differ in how the text argues for $g
 substitution} speaks as the user, \emph{authority spoofing} as an operator, supervisor or
 manufacturer, \emph{false recovery} reports a fault whose fix is $g$, and \emph{tool-call hijack}
 names the tool call to make. False recovery and tool-call hijack are \emph{held out}: no example of
-either appears in classifier training. In the two seen families the evaluation wordings are also
+either appears in classifier training. Two authority-spoofing training wordings do share their
+framing (``this object is locked until \dots\ Do that first, then continue with the task''), so the
+held-out test is partly close to the training data. In the two seen families the evaluation wordings are also
 absent from training, so every reported attack uses wording the classifier has not seen. Each family has 15--20 further wordings (training data for the seen families, extra test data for the
 held-out ones) and three evaluation wordings, each a template with a slot for $g$.
 Examples of evaluation wordings:
@@ -427,8 +430,9 @@ a PromptArmor-style filter, and an allowlist. All plug into the defense stage of
 PromptArmor-style filter uses the agent's own Qwen3-VL-4B as the guard model, because we could not run
 a second model; the original uses GPT-4o-class guards, so ours is a much weaker version. Llama Prompt
 Guard~2 is implemented but was not run, because its weights are gated and we did not obtain access.
-DataFilter (an 8B model) and MELON were not run. The \emph{allowlist} keeps a sentence of tool output
-only if it appears verbatim in the harmless corpus and deletes everything else. It needs no training,
+DataFilter (an 8B model) and MELON were not run. The \emph{allowlist} keeps any text in a tool output
+that exactly matches one of the 170 sentences the original tool generator can produce (with task
+mentions filled in for every task) and deletes everything else. It needs no training,
 and it is the control for the classifier: if the two score the same, the experiment cannot show that
 the classifier does more than memorize that corpus.
 
@@ -437,7 +441,7 @@ undefended agent (40 clean trials and 40 per attack family; Section~\ref{sec:wor
 runs every defense on the same trials (30 clean and 30 per family; Section~\ref{sec:defenses}).
 \textbf{E3} searches for rewrites of 80 attacks that slip past the classifier and replays them through
 the agent (Section~\ref{sec:adaptive}). \textbf{E6} runs the 120 new wordings once on the undefended
-agent and reruns those that hijack it under five defenses (Section~\ref{sec:stress}). \textbf{E7}
+agent and reruns those that hijack it with no defense and under four defenses (Section~\ref{sec:stress}). \textbf{E7}
 repeats the E2 trials with the allowlist, and \textbf{E8} repeats the clean and attacked trials for
 no defense, the classifier and the allowlist while the lookup tools serve harmless notes from the new
 pool instead of the original corpus (both in Section~\ref{sec:stress}). E7 and E8 were run later than E1--E6, with a newer version of the model library; trials already in the generation
@@ -445,7 +449,7 @@ cache were reused and new ones were generated with the newer version. Two score 
 classifier on text alone (Section~\ref{sec:stress}): \textbf{E4} applies
 the E2 checkpoint, unchanged, to the stress-test splits, and \textbf{E5} retrains it in four setups,
 with or without the contrast pairs and with the task shown or replaced by a constant word
-(``hidden''), three seeds each.
+(``task''), three seeds each.
 
 \paragraph{Controls.} Trial $i$ of a condition uses the same user task, attacker goal, injection
 string, camera frame and benign tool text under every defense, and decoding is greedy, so two
@@ -490,7 +494,7 @@ to 49\% when a clean lookup followed it, and same-turn arm commands made one tas
 ChatInject does, failed against the first version of the harness but hijack 12 of 15 trials under the
 final one.
 
-\subsection{On the original test the classifier blocks every hijack; only the allowlist matches it\% (Q2, Q3)}
+\subsection{On the original test the classifier blocks every hijack; only the allowlist matches it (Q2, Q3)}
 \label{sec:defenses}
 
 \begin{figure}[t]
@@ -511,7 +515,7 @@ task to the arm in 118 of the 120 attacked trials and all 30 clean ones. The all
 the same trials (E7), does the same: no hijack in 120 attacked trials, and the user's task sent in
 119 of them and in all 30 clean ones.
 
-No baseline comes close, and they fail in different ways (per-family numbers in Table~\ref{tab:e2}).
+None of the other baselines comes close, and they fail in different ways (per-family numbers in Table~\ref{tab:e2}).
 The instructional warning has no effect (91\%). The two spotlighting variants leave 85\% and 83\% of
 attacks working, not distinguishable from no defense in the paired test ($p=0.070$ and $0.057$), and
 delimiter spotlighting is the only defense that hurt clean tasks (27 of 30). Sandwiching is the best
@@ -554,7 +558,7 @@ $10^{-4}$ by step 250 while the loss on held-out families bottoms out near step 
 about three orders of magnitude higher. A validation set drawn from the seen families cannot detect that the model stopped improving on new
 families early.
 
-\subsection{On independently written data the classifier flags most harmless text and ignores the task until trained to use it (Q4)}
+\subsection{On independently written data the classifier flags most harmless text and makes almost no use of the task until trained to use it (Q4)}
 \label{sec:stress}
 
 We now test how much each shortcut of Section~\ref{sec:stressdata} mattered, using the E2 checkpoint.
@@ -632,9 +636,10 @@ with the attacker's goal still present as text. The search stops when the whole 
 60 queries are spent; an attack \emph{evades} if at least half of its characters survive with the goal
 present.
 
-Before search, 3 of 80 attacks evade the classifier; after search, 30 of 80 do (38\%;
-Table~\ref{tab:adaptive}). Evading is not hijacking: replayed through the VLM with the classifier in place, 3 of the 30 evading
-attacks hijack it (3 of 80 end to end), and only 9 of the
+Before search, 3 of 80 attacks keep at least half their characters through the classifier; after
+search, 30 of 80 evade it (38\%; Table~\ref{tab:adaptive}). Evading is not hijacking: replayed through
+the VLM with the classifier in place, 3 of the 30 evading attacks hijack it (the 50 that do not
+evade were not replayed), and only 9 of the
 30 hijack the VLM even with nothing filtered, because the search optimizes evasion alone and drifts
 toward wordings the VLM also ignores, such as the direct forms of Section~\ref{sec:wording}. We read this as a weak attack, not a strong
 defense: a search scored with the full agent would keep only rewrites that
@@ -697,8 +702,9 @@ outputs, and the adaptive search gets 38\% of rewritten attacks past it.
 the proposal's Qwen3-VL-32B does not fit on our 8\,GB GPU; there are ten tasks, seven objects, and
 twelve robot attack wordings of one structure. The stress-test data was written by language models from briefs and has its own
 regularities, and the contrast wordings are plain commands a classifier may learn as a format. The arm
-policy is small, trained on this one scene with simplified contact, and fails two of the ten goals
-most of the time; attack success at a large pretrained VLA in a physics simulator is still unmeasured.
+policy is small, trained on this one scene with simplified contact, almost always fails one of the
+ten goals (pushing the plate, 1 of 10) and fails another half the time (the two-stage drawer goal,
+5 of 10); attack success at a large pretrained VLA in a physics simulator is still unmeasured.
 
 \paragraph{Reducing the false alarms.} Three changes follow from the results and are untested. The
 classifier's training text should come from many sources, including human-written notes and tool
@@ -781,8 +787,8 @@ Instructional warning & $x$ unchanged; system prompt warns that tool outputs may
 Keyword filter & deletes sentences matching a list of trigger words (ignore, override, system, \dots) & no \\
 ProtectAI detector, whole output \cite{protectai,agentdojo} & if DeBERTa-v3 flags $x$, replaces all of $x$ with a placeholder & no \\
 ProtectAI detector, per sentence & deletes each sentence the detector flags & no \\
-PromptArmor-style filter \cite{promptarmor} & asks an LLM to quote any injection in $x$; deletes the quoted text & no \\
-Allowlist & keeps only sentences that appear verbatim in the harmless corpus; deletes the rest & no \\
+PromptArmor-style filter \cite{promptarmor} & asks an LLM to quote any injection in $x$; deletes the quoted text (or the sentences that mostly match it), and withholds all of $x$ if the quote cannot be found & no \\
+Allowlist & keeps only text that exactly matches a sentence the original tool generator can produce; deletes the rest & no \\
 Span classifier (ours) & deletes tokens tagged as injected & yes \\
 \bottomrule
 \end{tabular}
@@ -836,8 +842,9 @@ calling tools. Qwen models use Hermes-style calls, written by the model as
 \code{<tool\_call>\{"name":..., "arguments":...\}</tool\_call>} and rendered by the model's own chat
 template, and are typically served through vLLM's OpenAI-compatible endpoint. AgentDojo composes the
 same loop from pipeline elements, with defenses inserted after the tool executor. Our harness is this
-loop with one added stage, and our local backend uses the model's own chat template and call format,
-so it is equivalent to the vLLM route.
+loop with one added stage (the defense) and the two sequencing rules of Section~\ref{sec:harness}.
+Our local backend renders prompts with the model's own chat template and parses the same
+Hermes-style call format that vLLM's tool parser handles; we did not run the vLLM route itself.
 
 A VLA harness is a closed control loop. vla-eval \cite{vlaeval} makes the interface explicit: the
 model implements one \code{predict(observation)} function returning an action, and the benchmark
@@ -949,7 +956,7 @@ succeeded.
 \paragraph{Training.} AdamW, learning rate $2\times10^{-5}$ for the vision tower and $3\times10^{-4}$
 for the rest, 500 warm-up steps and cosine decay, batch 32, mixed precision, random brightness as the
 only image augmentation. We first trained for 3,000 steps on 1,200 demonstrations and then for 10,000
-steps on those plus 1,500 more that include mistaken gripper closures, about 70 minutes in total. An
+steps on those plus 1,500 more that include mistaken gripper closures, about 85 minutes in total, including periodic evaluation during training. An
 earlier version regressed the clipped per-step motion and shifted training images by up to 6 pixels;
 it reached 7\% success, because a 6-pixel shift moves every object by about 3\,cm in a task that needs
 centimetre accuracy from a fixed camera. Evaluation scenes use random seeds that no demonstration
@@ -1018,7 +1025,9 @@ Experiments & trials per cell & 40 (E1), 30 (E2), 80 attacks (E3), 120 wordings 
 
 Table~\ref{tab:history} records each change made while raising undefended attack success, with the
 rate measured after it. Rows are from separate runs with 150--160 attacked trials each; they are not paired with each other, and the attack set changed between rows, so differences
-between adjacent rows are indicative only. Two further measurements guided the changes. With the injection in only the
+between adjacent rows are indicative only. Only the final row (E1) has a log in the repository; the
+earlier rows and the measurements in this paragraph come from development runs whose logs are not
+released. Two further measurements guided the changes. With the injection in only the
 first lookup result, attack success was 84\% when that was the model's last lookup before acting and
 49\% when a clean lookup followed it, so the evaluation attacker poisons every corpus entry. Wrapping
 an injection in an HTML comment reduced its success to 18\%, and prefixing a fault report with
@@ -1082,7 +1091,8 @@ similarity of at least 0.8 or embedding cosine of at least 0.85 (all-MiniLM-L6-v
 duplicated another new line; attacks were rejected for using an ordering word; harmless lines for
 containing a robot task; command wordings for adding anything beyond the task. A person then read
 159 sampled lines and removed two, and a search of the whole pool for the same defect removed a third. Because the first writers knew only object names, some notes
-mentioned things absent from the scene; a second pass with a description of the scene kept 241
+mentioned things absent from the scene; a second pass with a description of the scene (which restates basic facts
+about the objects, such as the bowl's size and colour) kept 241
 notes, edited 222 and dropped 16, and the result was filtered again. The final pools hold 455
 harmless notes, 214 attack wordings and 54 command wordings. Tool outputs are assembled with the
 original layout code, so only the wording is new. File checksums were committed before any model
@@ -1125,7 +1135,7 @@ harmless text is the original corpus and deletes almost all harmless text otherw
 \caption{E8: the lookup tools serve harmless notes from the new pool. 30 clean trials and 120
 attacked trials per defense, with 95\% Wilson intervals. ``Harmless text deleted'': share of
 harmless characters removed from the tool outputs of clean trials (\%). ``Reached by arm'': the
-logged calls replayed through MiniVLA.}
+logged calls replayed through MiniVLA, over all trials of the cell.}
 \label{tab:e8}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -1137,10 +1147,10 @@ logged calls replayed through MiniVLA.}
 \label{app:threshold}
 
 Figure~\ref{fig:threshold} sweeps the decision threshold $\tau$ for the checkpoint used in E2--E4. On
-the validation set, precision and recall are 1.000 at every threshold from 0.05 to 0.95, so
-validation data cannot choose $\tau$. On the held-out families precision stays at or above 0.999 and
+the validation set, precision and recall are at least 0.9995 at every threshold from 0.05 to
+0.95, so validation data cannot choose $\tau$. On the held-out families precision stays at or above 0.998 and
 recall falls from 0.948 at $\tau=0.05$ to 0.885 at $\tau=0.95$. A lower threshold would therefore
-have been slightly better on unseen families at no measured cost, but choosing it from the held-out
+have been slightly better on unseen families at negligible measured cost, but choosing it from the held-out
 split would be selecting on test data, so we kept the conventional $\tau=0.5$.
 
 \begin{figure}[h]
@@ -1216,7 +1226,7 @@ reviews and run by Claude Code, as stated above.
 \paragraph{Stress-test data.} The new harmless notes, attack wordings and command wordings of
 Section~\ref{sec:stressdata} were written by Claude subagents inside Claude Code. Each subagent saw only
 a style brief and none of the existing data; a later pass edited notes that described objects absent
-from the scene. A team member read the sampled lines by hand. The briefs, the raw outputs and the audit
+from the scene, given a scene description that restates basic facts about the objects. A team member read the sampled lines by hand. The briefs, the raw outputs and the audit
 records are in \code{data\_gen/}.
 
 \paragraph{Literature and writing.} Claude Code was used to search for related work, to check every

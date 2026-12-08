@@ -290,8 +290,8 @@ in a task that needs centimetre accuracy from a fixed camera.
   differently from large ones, so the rates may not transfer to Qwen3-VL-32B.
 - The scene, corpus and attacks are ours and small: ten tasks, seven objects, three evaluation
   wordings per family. Seen-family span scores near 1.0 say the dataset is easy.
-- MiniVLA is one small policy trained on one scene with simplified contact, and it fails two of the
-  ten goals most of the time. Arm-level rates with a large pretrained VLA in a physics simulator
+- MiniVLA is one small policy trained on one scene with simplified contact, and it almost always fails one
+  of the ten goals (pushing the plate, 1/10) and fails another half the time (top drawer then bowl, 5/10). Arm-level rates with a large pretrained VLA in a physics simulator
   (OpenVLA on LIBERO) are still not measured.
 - The harness maps "put the plate on the stove" to the goal "put the bowl on the stove". MiniVLA,
   given those words, does not put the bowl there (0 of 5), so the loose text match overstates

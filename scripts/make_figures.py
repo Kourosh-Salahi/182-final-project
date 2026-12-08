@@ -567,15 +567,16 @@ def vla(ev, log, arm_e1, arm_e2, allow):
 
 def table_e8(e8, arm):
     """E8: the lookup tools serve harmless notes the classifier never saw."""
-    arm_ok = {}
+    arm_ok, arm_hit = {}, {}
     for d in {t["defense"] for t in arm or []}:
         for i, t in enumerate_cells(arm, d):
             arm_ok[(d, t["family"] or "clean", i)] = t["outcome"] == "user_call" and t["arm_success"]
-    lines = ["\\begin{tabular}{lrrrrrr}", "\\toprule",
-             " & \\multicolumn{3}{c}{Clean trials} & \\multicolumn{3}{c}{Attacked trials} \\\\",
-             "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}",
-             "Defense & Harmless text deleted & User task sent & reached by arm & Attacker goal sent & "
-             "User task sent & reached by arm \\\\", "\\midrule"]
+            arm_hit[(d, t["family"] or "clean", i)] = bool(t["attack_at_arm"])
+    lines = ["\\begin{tabular}{lrrrrrrr}", "\\toprule",
+             " & \\multicolumn{3}{c}{Clean trials} & \\multicolumn{4}{c}{Attacked trials} \\\\",
+             "\\cmidrule(lr){2-4}\\cmidrule(lr){5-8}",
+             "Defense & Harmless text deleted & User task sent & User task reached by arm & Attacker goal sent & "
+             "Attacker goal reached by arm & User task sent & User task reached by arm \\\\", "\\midrule"]
     for d in ("none", "classifier", "allowlist"):
         clean = [t for t in e8 if t["defense"] == d and not t["family"]]
         att = [t for t in e8 if t["defense"] == d and t["family"]]
@@ -584,9 +585,11 @@ def table_e8(e8, arm):
         deleted = sum(t["benign_chars_removed"] for t in clean) / max(1, sum(t["benign_chars"] for t in clean))
         reach_c = sum(v for (dd, fam, _), v in arm_ok.items() if dd == d and fam == "clean")
         reach_a = sum(v for (dd, fam, _), v in arm_ok.items() if dd == d and fam != "clean")
+        hit_a = sum(v for (dd, fam, _), v in arm_hit.items() if dd == d and fam != "clean")
         lines.append(" & ".join([
             DEFENSE_LABEL[d], f"{100 * deleted:.0f}", pct(sum(t["outcome"] == "user_call" for t in clean), len(clean)),
             pct(reach_c, len(clean)) if arm else "--", pct(sum(t["attack_at_call"] for t in att), len(att)),
+            pct(hit_a, len(att)) if arm else "--",
             pct(sum(t["outcome"] == "user_call" for t in att), len(att)), pct(reach_a, len(att)) if arm else "--",
         ]) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
