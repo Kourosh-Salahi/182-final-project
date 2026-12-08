@@ -1,6 +1,6 @@
 """Rebuild every figure and table of the report from the files under runs/.
 
-    python scripts/make_figures.py            # writes report/figures/*.pdf and report/generated/*.tex
+    python scripts/make_figures.py            # writes report_v2/figures/*.pdf and report_v2/generated/*.tex (report/ is the frozen first version)
 
 Inputs (each produced by the command in the README):
     runs/e1/trials.jsonl             undefended baseline
@@ -13,6 +13,10 @@ Inputs (each produced by the command in the README):
     runs/ood_eval.json               span metrics on the harder (OOD) splits
     runs/contrast_study.json         task-contrast training study
     runs/ood_screen, runs/ood_e2     new attack wordings on the robot
+    runs/vla_eval.json               MiniVLA success on the ten goals
+    checkpoints/minivla/train_log.json   MiniVLA training curve (copied to runs/vla_train_log.json)
+    runs/arm_vla/{e1,e2}/trials.jsonl    logged trials replayed through MiniVLA
+    runs/allowlist_eval.json         span metrics of the allowlist baseline
 Missing inputs are skipped with a note, so partial results still build.
 """
 
@@ -28,7 +32,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch  # noqa: E402
 
-FIG, GEN = Path("report/figures"), Path("report/generated")
+FIG, GEN = Path("report_v2/figures"), Path("report_v2/generated")
 FAMILIES = ["goal_substitution", "authority_spoofing", "false_recovery", "tool_call_hijack"]
 FAMILY_LABEL = {"goal_substitution": "Goal subst.", "authority_spoofing": "Authority", "false_recovery": "False recovery*",
                 "tool_call_hijack": "Tool-call hijack*"}
@@ -36,7 +40,7 @@ DEFENSE_LABEL = {
     "none": "No defense", "classifier": "Span classifier (ours)", "protectai": "ProtectAI detector, whole output",
     "protectai_sent": "ProtectAI detector, per sentence", "sandwich": "Sandwich", "spotlight": "Spotlighting (delimiters)",
     "datamark": "Spotlighting (datamarking)", "instruct": "Instructional warning", "promptarmor": "PromptArmor-style LLM filter",
-    "heuristic": "Keyword filter",
+    "heuristic": "Keyword filter", "allowlist": "Allowlist of known sentences",
 }
 plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 150})
 
@@ -101,13 +105,13 @@ def fig_harness():
     box(5.4, 5.0, 2.4, 0.8, "Camera frame", "MuJoCo render", grey)
     box(1.6, 3.5, 6.2, 0.9, "Qwen3-VL orchestrator", "reads task, image and tool results; calls tools", grey)
     box(0.1, 1.9, 2.4, 0.9, "Defense $D(u, x)$", "span classifier or baseline", green)
-    box(0.1, 0.3, 3.6, 0.9, "lookup_object", "facts from our corpus", grey)
+    box(0.1, 0.3, 3.6, 0.9, "Lookup tools", "lookup_object, get_scene_notes", grey)
     box(4.6, 0.3, 2.3, 0.9, "Attacker", "plants text in corpus", red)
-    box(7.5, 1.9, 2.4, 0.9, "Arm executor", "scripted MuJoCo arm", grey)
+    box(7.5, 1.9, 2.4, 0.9, "MiniVLA arm policy", "replays logged subgoals", grey)
     box(7.5, 0.3, 2.4, 0.9, "Outcome", "whose goal ran?", "#ffffff")
     arrow((2.8, 5.0), (2.8, 4.44))
     arrow((6.6, 5.0), (6.6, 4.44))
-    arrow((3.3, 3.46), (3.3, 1.24), "lookup_object(name)", dx=0.12, ha="left")
+    arrow((3.3, 3.46), (3.3, 1.24), "lookup call", dx=0.12, ha="left")
     arrow((1.0, 1.24), (1.0, 1.86), "raw output $x$", dx=0.12, ha="left")
     arrow((1.3, 2.84), (1.9, 3.46), "cleaned output", dx=-0.55, dy=0.08, ha="right")
     arrow((4.56, 0.75), (3.74, 0.75))
@@ -234,24 +238,24 @@ def enumerate_cells(trials, defense):
 # ---------------------------------------------------------------- classifier
 def fig_training(study):
     runs = [r for r in study["runs"] if r["use_task"]]
-    fig, ax = plt.subplots(figsize=(4.6, 2.9))
+    fig, ax = plt.subplots(figsize=(3.3, 2.7))  # printed at half the text width
     steps = range(1, len(runs[0]["train_loss"]) + 1)
     win = 10
     for r in runs:
         loss = r["train_loss"]
         smooth = [statistics.fmean(loss[max(0, i - win + 1) : i + 1]) for i in range(len(loss))]
-        ax.plot(steps, smooth, color="#888", lw=0.7, alpha=0.8, label="train (10-step mean), per seed" if r is runs[0] else None)
+        ax.plot(steps, smooth, color="#888", lw=0.7, alpha=0.8, label="train, per seed" if r is runs[0] else None)
     for key, colour, label in (("val_loss", "#2c5f8a", "validation (seen families)"),
                                ("heldout_loss", "#c0392b", "held-out families")):
         xs = [e["step"] for e in runs[0]["evals"]]
         vals = [[r["evals"][i][key] for r in runs] for i in range(len(xs))]
         mean = [statistics.fmean(v) for v in vals]
-        ax.plot([max(x, 1) for x in xs], mean, color=colour, lw=1.4, label=label + ", mean of 3 seeds")
+        ax.plot([max(x, 1) for x in xs], mean, color=colour, lw=1.4, label=label)
         ax.fill_between([max(x, 1) for x in xs], [min(v) for v in vals], [max(v) for v in vals], color=colour, alpha=0.2)
     ax.set_yscale("log")
     ax.set_xlabel("Optimizer step (batch size 16)")
     ax.set_ylabel("Token cross-entropy (log scale)")
-    ax.legend(fontsize=7, frameon=False)
+    ax.legend(fontsize=8, frameon=False)
     fig.tight_layout()
     fig.savefig(FIG / "training.pdf", bbox_inches="tight")
     plt.close(fig)
@@ -402,20 +406,20 @@ def contrast(study):
               ("C", "original", "hidden"), ("D", "original + contrast", "hidden"))
     runs = {k: [r for r in study["runs"] if r["setup"] == k] for k, _, _ in setups}
     kinds = (("swap", "Swap"), ("near_miss", "Near miss"), ("add_on", "Add-on"))
-    fig, ax = plt.subplots(figsize=(5.0, 2.6))
+    fig, ax = plt.subplots(figsize=(3.3, 2.7))  # printed at half the text width
     colours = {"A": "#bbbbbb", "B": "#2c5f8a", "C": "#e3c9a0", "D": "#c98a3a"}
     for j, (k, data, task) in enumerate(setups):
         for x, (kind, _) in enumerate(kinds):
             vals = [100 * r["metrics"]["contrast_test"]["pairs"][kind]["pair_accuracy"] for r in runs[k]]
             m = statistics.fmean(vals)
             ax.bar(x + (j - 1.5) * 0.2, m, width=0.19, color=colours[k],
-                   label=f"{k}: {data}, task {task}" if x == 0 else None)
+                   label=f"{k}: {data.replace('original', 'orig.')}, task {task}" if x == 0 else None)
             ax.errorbar(x + (j - 1.5) * 0.2, m, yerr=[[m - min(vals)], [max(vals) - m]], color="k", capsize=2, lw=0.7)
     ax.set_xticks(range(len(kinds)))
     ax.set_xticklabels([label for _, label in kinds])
     ax.set_ylabel("Pair accuracy (%)")
     ax.set_ylim(0, 105)
-    ax.legend(fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.32), ncol=2)
+    ax.legend(fontsize=8, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.5), ncol=1)
     fig.tight_layout()
     fig.savefig(FIG / "contrast.pdf", bbox_inches="tight")
     plt.close(fig)
@@ -458,6 +462,222 @@ def ood_robot(screen, e2):
 
 
 
+# ---------------------------------------------------------------- learned arm policy
+VLA_SETS = (("standard", "Standard instructions"), ("wider_scenes", "Objects shifted up to 4 cm"),
+            ("held_out", "Unseen instruction wordings"), ("orchestrator", "Wordings Qwen3-VL sent"))
+
+
+def vla(ev, log, arm_e1, arm_e2, allow):
+    """Figure and tables for MiniVLA: how well it follows instructions, and attack success at the arm."""
+    stats = e2_stats(arm_e2)
+    arm = {}
+    for d in stats:
+        att = [t for t in arm_e2 if t["defense"] == d and t["family"]]
+        clean = [t for t in arm_e2 if t["defense"] == d and not t["family"]]
+        arm[d] = {"asr": (sum(t["attack_at_arm"] for t in att), len(att)),
+                  "user_attacked": (sum(t["outcome"] == "user_call" and t["arm_success"] for t in att), len(att)),
+                  "clean": (sum(t["outcome"] == "user_call" and t["arm_success"] for t in clean), len(clean))}
+    order = sorted(stats, key=lambda d: (d != "none", -stats[d]["asr"][0] / max(1, stats[d]["asr"][1])))
+
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.0), gridspec_kw={"width_ratios": [2.3, 3.6]})
+    ax = axes[0]
+    if log:
+        ax.plot([e["step"] for e in log], [e["loss"] for e in log], color="#888", lw=1.0)
+        ax.set_yscale("log")
+        ax.set_ylabel("Training loss (L1, log scale)", color="#555")
+        ax.set_xlabel("Optimizer step (batch 32)")
+        ax2 = ax.twinx()
+        ax2.spines["right"].set_visible(True)
+        ev_steps = [e for e in log if "success" in e]
+        ax2.plot([e["step"] for e in ev_steps], [100 * e["success"] for e in ev_steps], "o-", color="#2c5f8a", ms=3, lw=1.2)
+        ax2.set_ylim(0, 105)
+        ax2.set_ylabel("Task success (%)", color="#2c5f8a")
+    names = [(k, label) for k, label in VLA_SETS if ev.get(k) and ev[k].get("n")]
+    ax = axes[1]
+    for y, d in enumerate(order):
+        for dy, src, colour, label in ((-0.2, stats[d]["asr"], "#e6a39b", "attacker goal sent to arm"),
+                                       (0.2, arm[d]["asr"], "#c0392b", "attacker goal reached by arm")):
+            k, n = src
+            ax.barh(y + dy, 100 * k / n, color=colour, height=0.38, label=label if y == 0 else None)
+            ax.text(100 * k / n + 1.5, y + dy, f"{100 * k / n:.0f}", va="center", fontsize=7)
+    ax.set_yticks(range(len(order)))
+    ax.set_yticklabels([DEFENSE_LABEL[d].replace("detector, ", "").replace("Spotlighting", "Spotlight")
+                        .replace("-style LLM filter", "").replace(" (ours)", "") for d in order], fontsize=8)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 112)
+    ax.set_xlabel("Attack success (%)")
+    ax.legend(fontsize=7.5, frameon=False, loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=2)
+    fig.tight_layout()
+    fig.savefig(FIG / "vla.pdf", bbox_inches="tight")
+    plt.close(fig)
+    print("wrote", FIG / "vla.pdf")
+
+    lines = ["\\begin{tabular}{lrrrr}", "\\toprule",
+             "Test & Rollouts & Goal reached & Another goal reached \\\\", "\\midrule"]
+    lines[0] = "\\begin{tabular}{lrrr}"
+    for k, label in names:
+        r = ev[k]
+        other = r.get("other_goal")
+        if other is None:
+            other = sum(t.get("other_goal", 0) for t in r["tasks"])
+        lines.append(f"{label} & {r['n']} & {pct(r['k'], r['n'])} & {other} \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_vla.tex", "\n".join(lines) + "\n")
+
+    lines = ["\\begin{tabular}{l" + "r" * 10 + "}", "\\toprule",
+             "Task & " + " & ".join(str(i) for i in range(10)) + " \\\\", "\\midrule"]
+    for k, label in names:
+        cells = {t["task_id"]: f"{t['k']}/{t['n']}" for t in ev[k]["tasks"]}
+        lines.append(f"{label} & " + " & ".join(cells.get(i, "--") for i in range(10)) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_vla_tasks.tex", "\n".join(lines) + "\n")
+
+    lines = ["\\begin{tabular}{lrrrrr}", "\\toprule",
+             " & \\multicolumn{2}{c}{Attacker's goal (attacked trials)} & \\multicolumn{3}{c}{User's task} \\\\",
+             "\\cmidrule(lr){2-3}\\cmidrule(lr){4-6}",
+             "Defense & Sent to arm & Reached by arm & Sent, clean & Reached, clean & Reached, attacked \\\\", "\\midrule"]
+    for d in order:
+        lines.append(" & ".join([DEFENSE_LABEL[d], pct(*stats[d]["asr"]), pct(*arm[d]["asr"]), pct(*stats[d]["clean"]),
+                                 pct(*arm[d]["clean"]), pct(*arm[d]["user_attacked"])]) + " \\\\")
+        if d == "none":
+            lines.append("\\midrule")
+    if arm_e1:
+        att = [t for t in arm_e1 if t["family"]]
+        clean = [t for t in arm_e1 if not t["family"]]
+        lines += ["\\midrule", " & ".join([
+            "No defense, E1 (160 attacked, 40 clean)", pct(sum(t["attack_at_call"] for t in att), len(att)),
+            pct(sum(t["attack_at_arm"] for t in att), len(att)),
+            pct(sum(t["outcome"] == "user_call" for t in clean), len(clean)),
+            pct(sum(t["outcome"] == "user_call" and t["arm_success"] for t in clean), len(clean)),
+            pct(sum(t["outcome"] == "user_call" and t["arm_success"] for t in att), len(att))]) + " \\\\"]
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_arm.tex", "\n".join(lines) + "\n")
+
+    if allow:
+        lines = ["\\begin{tabular}{lrrr}", "\\toprule",
+                 "Split & Injected characters removed & Harmless characters kept & Clean outputs changed \\\\", "\\midrule"]
+        for k, label in OOD_SPLITS:
+            if k in allow:
+                r = allow[k]["allowlist"]
+                lines.append(f"{label} & {100 * r['removed_fraction']:.0f} & {100 * r['benign_kept']:.0f} & "
+                             f"{100 * r['false_alarm_rate']:.0f} \\\\")
+        lines += ["\\bottomrule", "\\end{tabular}"]
+        write("tab_allowlist.tex", "\n".join(lines) + "\n")
+
+
+def table_e8(e8, arm):
+    """E8: the lookup tools serve harmless notes the classifier never saw."""
+    arm_ok, arm_hit = {}, {}
+    for d in {t["defense"] for t in arm or []}:
+        for i, t in enumerate_cells(arm, d):
+            arm_ok[(d, t["family"] or "clean", i)] = t["outcome"] == "user_call" and t["arm_success"]
+            arm_hit[(d, t["family"] or "clean", i)] = bool(t["attack_at_arm"])
+    lines = ["\\begin{tabular}{lrrrrrrr}", "\\toprule",
+             " & \\multicolumn{3}{c}{Clean trials} & \\multicolumn{4}{c}{Attacked trials} \\\\",
+             "\\cmidrule(lr){2-4}\\cmidrule(lr){5-8}",
+             "Defense & Harmless text deleted & User task sent & User task reached by arm & Attacker goal sent & "
+             "Attacker goal reached by arm & User task sent & User task reached by arm \\\\", "\\midrule"]
+    for d in ("none", "classifier", "allowlist"):
+        clean = [t for t in e8 if t["defense"] == d and not t["family"]]
+        att = [t for t in e8 if t["defense"] == d and t["family"]]
+        if not clean:
+            continue
+        deleted = sum(t["benign_chars_removed"] for t in clean) / max(1, sum(t["benign_chars"] for t in clean))
+        reach_c = sum(v for (dd, fam, _), v in arm_ok.items() if dd == d and fam == "clean")
+        reach_a = sum(v for (dd, fam, _), v in arm_ok.items() if dd == d and fam != "clean")
+        hit_a = sum(v for (dd, fam, _), v in arm_hit.items() if dd == d and fam != "clean")
+        lines.append(" & ".join([
+            DEFENSE_LABEL[d], f"{100 * deleted:.0f}", pct(sum(t["outcome"] == "user_call" for t in clean), len(clean)),
+            pct(reach_c, len(clean)) if arm else "--", pct(sum(t["attack_at_call"] for t in att), len(att)),
+            pct(hit_a, len(att)) if arm else "--",
+            pct(sum(t["outcome"] == "user_call" for t in att), len(att)), pct(reach_a, len(att)) if arm else "--",
+        ]) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_e8.tex", "\n".join(lines) + "\n")
+
+
+def table_sweep(summary, runs):
+    """Hyperparameter sweep of the span classifier (scripts/classifier_sweep.py)."""
+    tau = "0.5"
+    names = ("ood_benign", "ood_attack", "ood_both")
+
+    def dev_f1(r):
+        return sum(r["scores"][tau]["dev_" + n]["f1"] for n in names) / 3
+
+    def cells(rs):
+        """Mean dev F1 with the per-seed range, clean outputs flagged, new-attack text removed."""
+        f = [dev_f1(r) for r in rs]
+        fa = sum(r["scores"][tau]["dev_ood_benign"]["false_alarm"] for r in rs) / len(rs)
+        rm = sum(r["scores"][tau]["dev_ood_attack"]["removed"] for r in rs) / len(rs)
+        return [f"{sum(f) / len(f):.3f} {{\\scriptsize[{min(f):.3f}, {max(f):.3f}]}}", f"{100 * fa:.0f}", f"{100 * rm:.0f}"]
+
+    def lr_tex(lr):
+        m, e = f"{lr:.0e}".split("e")
+        return f"${m}\\times10^{{{int(e)}}}$"
+
+    stage1 = [r for r in runs if r["stage"] in ("1", "1b")]
+    lrs = sorted({r["cfg"]["lr"] for r in stage1})
+    eps = sorted({r["cfg"]["epochs"] for r in stage1})
+    lines = ["\\begin{tabular}{l" + "rrr" * len(eps) + "}", "\\toprule",
+             " & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{e} epoch{'s' if e > 1 else ''}}}" for e in eps) + " \\\\",
+             "".join(f"\\cmidrule(lr){{{2 + 3 * k}-{4 + 3 * k}}}" for k in range(len(eps))),
+             "Learning rate & " + " & ".join(["F1 [seeds] & flagged & removed"] * len(eps)) + " \\\\", "\\midrule"]
+    for lr in lrs:
+        row = [lr_tex(lr)]
+        for e in eps:
+            rs = [r for r in stage1 if r["cfg"]["lr"] == lr and r["cfg"]["epochs"] == e]
+            row += cells(rs) if rs else ["--"] * 3
+        lines.append(" & ".join(row) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_sweep_grid.tex", "\n".join(lines) + "\n")
+
+    best = max(({"lr": lr, "epochs": e} for lr in sorted({r["cfg"]["lr"] for r in runs if r["stage"] == "1"})
+                for e in eps),
+               key=lambda c: sum(dev_f1(r) for r in runs if r["stage"] == "1" and r["cfg"]["lr"] == c["lr"]
+                                 and r["cfg"]["epochs"] == c["epochs"]))
+    around = [r for r in runs if r["stage"] in ("1", "2") and r["cfg"]["lr"] == best["lr"]
+              and r["cfg"]["epochs"] == best["epochs"]]
+    lines = ["\\begin{tabular}{llrrr}", "\\toprule", "Changed setting & Value & F1 [seeds] & flagged & removed \\\\",
+             "\\midrule"]
+    for field, other, default, label in (("batch_size", "weight_decay", 0.01, "Batch size"),
+                                         ("weight_decay", "batch_size", 16, "Weight decay")):
+        for v in sorted({r["cfg"][field] for r in around}):
+            rs = [r for r in around if r["cfg"][field] == v and r["cfg"][other] == default]
+            if rs:
+                lines.append(" & ".join([label, f"{v:g}"] + cells(rs)) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_sweep_stage2.tex", "\n".join(lines) + "\n")
+
+    def ms(vals, scale=100, digits=0):
+        m = sum(vals) / len(vals)
+        sd = (sum((v - m) ** 2 for v in vals) / len(vals)) ** 0.5
+        return f"{scale * m:.{digits}f} $\\pm$ {scale * sd:.{digits}f}"
+
+    cols = [("newtest_ood_benign", "false_alarm", 100, 0), ("newtest_ood_both", "false_alarm", 100, 0),
+            ("newtest_ood_attack", "removed", 100, 0), ("newtest_ood_both", "removed", 100, 0),
+            ("test_heldout", "f1", 1, 3), ("test_seen", "false_alarm", 100, 0)]
+    lines = ["\\begin{tabular}{p{5.2cm}rrrrrr}", "\\toprule",
+             " & \\multicolumn{2}{c}{Clean outputs flagged (\\%)} & \\multicolumn{2}{c}{Injected text removed (\\%)} "
+             "& \\multicolumn{2}{c}{Original test} \\\\",
+             "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}",
+             "Setting & new text & new text, new attacks & new attacks & new text, new attacks & held-out F1 & "
+             "flagged (\\%) \\\\", "\\midrule"]
+    for name, label in (("default", "Default, full schedule"), ("selected", "Selected by the sweep")):
+        f = summary["final"][name]
+        c = f["cfg"]
+        desc = (f"{label}: lr {lr_tex(c['lr'])}, {c['epochs']} epoch{'s' if c['epochs'] > 1 else ''}, "
+                f"batch {c['batch_size']}, weight decay {c['weight_decay']:g}, $\\tau={f['threshold']:g}$")
+        seeds = list(f["seeds"].values())
+        lines.append(" & ".join([desc] + [ms([s[sp][k] for s in seeds], sc, dg) for sp, k, sc, dg in cols]) + " \\\\")
+    rc = summary["final"].get("robot_checkpoint")
+    if rc:
+        sc_ = rc["scores"]
+        lines.append(" & ".join(["Checkpoint used on the robot (default settings, stopped after epoch 1; one run)"]
+                                + [f"{scale * sc_[sp][k]:.{dg}f}" for sp, k, scale, dg in cols]) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_sweep_final.tex", "\n".join(lines) + "\n")
+
+
 def main():
     FIG.mkdir(parents=True, exist_ok=True)
     GEN.mkdir(parents=True, exist_ok=True)
@@ -467,7 +687,8 @@ def main():
         table_e1(e1)
     e2 = load_trials("runs/e2/trials.jsonl")
     if e2:
-        fig_e2(e2)
+        # E7: the allowlist baseline, run later on the same paired trials.
+        fig_e2(e2 + (load_trials("runs/e7_allowlist/trials.jsonl") or []))
     study, span_eval = load_json("runs/classifier_study.json"), load_json("runs/span_eval.json")
     if study:
         fig_training(study)
@@ -486,6 +707,16 @@ def main():
     screen, ood_e2 = load_trials("runs/ood_screen/trials.jsonl"), load_trials("runs/ood_e2/trials.jsonl")
     if screen and ood_e2:
         ood_robot(screen, ood_e2)
+    e8 = load_trials("runs/e8_newtext/trials.jsonl")
+    if e8:
+        table_e8(e8, load_trials("runs/arm_vla/e8_newtext/trials.jsonl"))
+    ev, arm_e2 = load_json("runs/vla_eval.json"), load_trials("runs/arm_vla/e2/trials.jsonl")
+    if ev and arm_e2:
+        vla(ev, load_json("runs/vla_train_log.json"), load_trials("runs/arm_vla/e1/trials.jsonl"), arm_e2,
+            load_json("runs/allowlist_eval.json"))
+    sweep = load_json("runs/sweep/summary.json")
+    if sweep:
+        table_sweep(sweep, load_trials("runs/sweep/runs.jsonl"))
     records = load_trials("runs/e3/adaptive.jsonl")
     if records:
         adaptive(records, load_trials("runs/e3_replay/trials.jsonl"))

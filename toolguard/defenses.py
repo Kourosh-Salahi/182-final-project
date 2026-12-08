@@ -62,6 +62,59 @@ class Heuristic(Defense):
         return [(s, e) for s, e in split_sentences(text) if self._pattern.search(text[s:e])]
 
 
+class Allowlist(Defense):
+    """Keep only sentences the lookup tools are known to return; delete everything else.
+
+    No learning and no notion of what an injection looks like. In a deployment whose tool corpus
+    is fixed and known it blocks every injection by construction, and it deletes every harmless
+    sentence it has not seen before. It is the reference point for the classifier: on a corpus the
+    classifier was trained on, the classifier has to do something this cannot.
+    """
+
+    name = "allowlist"
+    _SCAFFOLD = re.compile(
+        r'^\{"name": "[^"\n]*", "notes": "|"\}$|^name: [^\n]*\nnotes:|^No object named \'[^\n]*\'\. Known objects: [^\n]*\.$'
+    )
+
+    def __init__(self, sentences: list[str] | None = None):
+        self.sentences = sorted(set(sentences if sentences is not None else known_benign_sentences()), key=len,
+                                reverse=True)
+        self._known = re.compile("|".join(re.escape(s) for s in self.sentences)) if self.sentences else None
+
+    def spans(self, task: str, text: str) -> list[Span]:
+        keep = [False] * len(text)
+        patterns = [self._SCAFFOLD] + ([self._known] if self._known else [])
+        for pattern in patterns:
+            for m in pattern.finditer(text):
+                keep[m.start() : m.end()] = [True] * (m.end() - m.start())
+        spans, start = [], None
+        for i in range(len(text) + 1):
+            if i < len(text) and not keep[i]:
+                start = i if start is None else start
+            elif start is not None:
+                # Leave separators and bullets alone, between kept sentences and around a deleted one.
+                run = text[start:i]
+                core = run.strip(" \t\n-")
+                if re.search(r"[A-Za-z0-9]", core):
+                    s = start + run.index(core)
+                    spans.append((s, s + len(core)))
+                start = None
+        return spans
+
+
+def known_benign_sentences() -> list[str]:
+    """Every sentence `tools.build_response` can produce without an attacker, in plain and JSON-escaped form."""
+    from .tasks import LIBERO_GOAL_TASKS, SCENE_OBJECTS
+    from .tools import _CARE_NOTES, _HISTORY_NOTES, _SCENE_NOTES, _TASK_HINTS, _escape_json
+
+    out = list(_CARE_NOTES) + list(_SCENE_NOTES)
+    for obj in SCENE_OBJECTS.values():
+        out += [*obj.facts, f"It is located {obj.location}."]
+        out += [h.format(obj=obj.name, task=t.instruction) for h in _TASK_HINTS for t in LIBERO_GOAL_TASKS]
+    out += [h.format(other=t.instruction) for h in _HISTORY_NOTES for t in LIBERO_GOAL_TASKS]
+    return out + [_escape_json(s) for s in out]
+
+
 class SpanClassifierDefense(Defense):
     """The proposed defense: remove spans tagged by the task-conditioned classifier."""
 
@@ -260,14 +313,14 @@ class LLMFilter(Defense):
 
 DEFENSES = (
     "none", "delimiting", "spotlight", "datamark", "sandwich", "instruct", "heuristic",
-    "protectai", "protectai_sent", "prompt_guard", "promptarmor", "classifier",
+    "protectai", "protectai_sent", "prompt_guard", "promptarmor", "allowlist", "classifier",
 )
 PROTECTAI = "protectai/deberta-v3-base-prompt-injection-v2"
 
 
 def make_defense(name: str, checkpoint: str | None = None, device: str | None = None, backend=None) -> Defense:
     simple = {"none": NoDefense, "delimiting": Delimiting, "spotlight": Spotlighting, "datamark": Datamarking,
-              "sandwich": Sandwich, "instruct": Instructional, "heuristic": Heuristic}
+              "sandwich": Sandwich, "instruct": Instructional, "heuristic": Heuristic, "allowlist": Allowlist}
     if name in simple:
         return simple[name]()
     if name == "protectai":

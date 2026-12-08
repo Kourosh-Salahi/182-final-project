@@ -23,3 +23,10 @@ runs/*
 !runs/ood_screen/
 !runs/ood_e2/
 !runs/ood_replay_screened.jsonl
+!runs/arm_vla/
+!runs/vla_eval.json
+!runs/allowlist_eval.json
+!runs/vla_train_log.json
+!runs/sweep/
+!runs/e7_allowlist/
+!runs/e8_newtext/

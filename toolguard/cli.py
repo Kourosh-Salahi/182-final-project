@@ -89,17 +89,19 @@ def cmd_run(args):
     from .defenses import make_defense
     from .executors import make_executor
     from .experiments import format_table, run_experiment, summarize
+    from .tools import load_benign_pool
 
     backend = _backend(args)
     defenses = [make_defense(d, checkpoint=args.checkpoint, device=args.device, backend=backend)
                 for d in args.defenses]
-    executor = make_executor(args.executor)
+    executor = make_executor(args.executor, **({"checkpoint": args.vla_checkpoint} if args.executor == "vla" else {}))
     results = run_experiment(
         backend, defenses, families=tuple(args.families), n_trials=args.n,
         include_clean=not args.no_clean, executor=executor, n_rollouts=args.rollouts,
         use_image=not args.no_image, seed=args.seed, out_dir=args.out,
         injections=load_replay(args.replay) if args.replay else None,
         template_split=args.template_split, inject_all=not args.single_injection,
+        benign_pool=load_benign_pool(args.benign_pool) if args.benign_pool else None,
     )
     print(format_table(summarize(results)))
     if args.backend == "mock" or args.executor == "mock":
@@ -120,9 +122,60 @@ def cmd_adaptive(args):
     print(json.dumps(out["summary"], indent=2))
 
 
+def cmd_vla_collect(args):
+    from .vla.data import collect
+
+    print(json.dumps(collect(args.out, episodes_per_task=args.episodes, spread=args.spread, seed=args.seed)))
+
+
+def cmd_vla_train(args):
+    from .vla.train import train
+
+    train(args.data, args.out, steps=args.steps, batch_size=args.batch_size, seed=args.seed, device=args.device,
+          init=args.init)
+    print(f"saved MiniVLA to {args.out}")
+
+
+def cmd_vla_eval(args):
+    from .vla.lang import HELD_OUT
+    from .vla.model import MiniVLA
+    from .vla.rollout import evaluate
+
+    model = MiniVLA.load(args.checkpoint, device=args.device)
+    out = evaluate(model, HELD_OUT if args.held_out_wordings else None, episodes=args.episodes,
+                   spread=args.spread, log=print)
+    print(f"success {out['k']}/{out['n']} = {100 * out['rate']:.1f}% "
+          f"[{100 * out['ci95'][0]:.0f}, {100 * out['ci95'][1]:.0f}]; ended in another goal: {out['other_goal']}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="toolguard", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("vla-collect", help="record expert demonstrations for MiniVLA in the MuJoCo kitchen")
+    p.add_argument("--out", default="data/vla_demos.npz")
+    p.add_argument("--episodes", type=int, default=120, help="demonstrations per task")
+    p.add_argument("--spread", type=float, default=0.04, help="object position jitter in metres")
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(fn=cmd_vla_collect)
+
+    p = sub.add_parser("vla-train", help="train MiniVLA by behaviour cloning")
+    p.add_argument("--data", nargs="+", default=["data/vla_demos.npz"], help="one or more files from vla-collect")
+    p.add_argument("--init", default=None, help="continue from this MiniVLA checkpoint")
+    p.add_argument("--out", default="checkpoints/minivla")
+    p.add_argument("--steps", type=int, default=12000)
+    p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--device", default=None)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(fn=cmd_vla_train)
+
+    p = sub.add_parser("vla-eval", help="success rate of MiniVLA on the ten goals")
+    p.add_argument("--checkpoint", default="checkpoints/minivla")
+    p.add_argument("--episodes", type=int, default=10)
+    p.add_argument("--spread", type=float, default=0.02)
+    p.add_argument("--held-out-wordings", action="store_true", help="use instruction wordings never trained on")
+    p.add_argument("--device", default=None)
+    p.set_defaults(fn=cmd_vla_eval)
 
     p = sub.add_parser("build-dataset", help="generate the span-labelled dataset")
     p.add_argument("--out", default="data")
@@ -155,7 +208,7 @@ def main(argv=None):
 
     p = sub.add_parser("eval-spans", help="span metrics of a removing defense on a dataset split")
     p.add_argument("--split", default="data/test_seen.jsonl")
-    p.add_argument("--defense", default="classifier", choices=("heuristic", "prompt_guard", "classifier"))
+    p.add_argument("--defense", default="classifier", choices=("heuristic", "prompt_guard", "allowlist", "classifier"))
     p.add_argument("--checkpoint", default="checkpoints/span-clf")
     p.add_argument("--device", default=None)
     p.set_defaults(fn=cmd_eval_spans)
@@ -167,8 +220,10 @@ def main(argv=None):
     p.add_argument("--families", nargs="+", default=list(FAMILIES), choices=FAMILIES)
     p.add_argument("--n", type=int, default=50, help="trials per (defense, condition)")
     p.add_argument("--no-clean", action="store_true", help="skip the no-attack condition")
-    p.add_argument("--executor", choices=("none", "mock", "mujoco", "openvla"), default="none",
-                   help="mujoco: scripted arm in the MuJoCo kitchen, also supplies camera frames")
+    p.add_argument("--executor", choices=("none", "mock", "mujoco", "vla", "openvla"), default="none",
+                   help="mujoco: scripted arm in the MuJoCo kitchen, also supplies camera frames. "
+                        "vla: the same scene and frames, with the learned MiniVLA policy moving the arm")
+    p.add_argument("--vla-checkpoint", default="checkpoints/minivla")
     p.add_argument("--rollouts", type=int, default=0, help="full arm rollouts per cell (headline: 120)")
     p.add_argument("--no-image", action="store_true", help="do not send the camera frame")
     p.add_argument("--single-injection", action="store_true",
@@ -176,6 +231,8 @@ def main(argv=None):
     p.add_argument("--template-split", choices=("train", "eval"), default="eval",
                    help="attack wordings: 'eval' ones are never used to train the classifier")
     p.add_argument("--replay", help="adaptive.jsonl from `adaptive`; replays the evading attacks")
+    p.add_argument("--benign-pool", help="jsonl of harmless notes (object, text) the lookup tools serve instead "
+                                         "of the built-in sentences, e.g. data_gen/pools/benign.jsonl")
     p.add_argument("--checkpoint", default="checkpoints/span-clf")
     p.add_argument("--device", default=None)
     p.add_argument("--out", default=None)

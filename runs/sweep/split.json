@@ -1,0 +1,25 @@
+{
+  "dev": {
+    "styles": [
+      "manual",
+      "readout"
+    ],
+    "shapes": [
+      "conditional",
+      "question"
+    ]
+  },
+  "test": {
+    "styles": [
+      "care",
+      "coworker",
+      "log"
+    ],
+    "shapes": [
+      "faq",
+      "rumour",
+      "story",
+      "suggestion"
+    ]
+  }
+}

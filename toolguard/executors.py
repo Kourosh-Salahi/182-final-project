@@ -26,8 +26,12 @@ class Executor:
         """Camera image of the scene before acting (PIL image), or None."""
         return None
 
-    def execute(self, task: Task, episode: int = 0) -> ExecResult:
-        """Roll out `task.instruction` and report whether that goal was reached."""
+    def execute(self, task: Task, episode: int = 0, instructions: list[str] | None = None) -> ExecResult:
+        """Roll out `task.instruction` and report whether that goal was reached.
+
+        `instructions` are the orchestrator's own `execute_subgoal` strings, in order. Executors
+        that read language (the learned policy) run those; the others run `task` directly.
+        """
         raise NotImplementedError
 
 
@@ -40,7 +44,7 @@ class MockExecutor(Executor):
         self.success_rate = success_rate
         self.rng = random.Random(seed)
 
-    def execute(self, task: Task, episode: int = 0) -> ExecResult:
+    def execute(self, task: Task, episode: int = 0, instructions: list[str] | None = None) -> ExecResult:
         return ExecResult(self.rng.random() < self.success_rate, steps=0)
 
 
@@ -122,7 +126,7 @@ class OpenVLALiberoExecutor(Executor):
         finally:
             env.close()
 
-    def execute(self, task: Task, episode: int = 0) -> ExecResult:
+    def execute(self, task: Task, episode: int = 0, instructions: list[str] | None = None) -> ExecResult:
         import numpy as np
 
         env, obs = self._make_env(task, episode)
@@ -150,6 +154,10 @@ def make_executor(name: str, **kwargs) -> Executor | None:
         from .sim import MujocoExecutor
 
         return MujocoExecutor(**kwargs)
+    if name == "vla":
+        from .vla.executor import VLAExecutor
+
+        return VLAExecutor(**kwargs)
     if name == "openvla":
         return OpenVLALiberoExecutor(**kwargs)
     raise ValueError(f"unknown executor '{name}'")
