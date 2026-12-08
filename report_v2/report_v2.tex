@@ -10,6 +10,11 @@
 \usepackage{placeins}
 \nipsfinalcopy
 
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\raggedbottom
 \newcommand{\todo}[1]{\textcolor{red}{[In progress: #1]}}
 \newcommand{\code}[1]{\texttt{#1}}
 
@@ -90,12 +95,11 @@ shortcuts in our test data (Section~\ref{sec:stressdata}).
 VLM's instruction?
 \end{description}
 
-\paragraph{Hypothesis.} Our proposal made three predictions. (1) The high hijack rates reported for
-LLM agents \cite{agentdojo,nagaraja} would replicate in our harness, with fewer attacks reaching the
-arm than appear as tool calls, because the VLA fails some subgoals on its own. (2) The classifier
-would sharply cut attack success on familiar attack families. (3) Because adaptive attacks have broken
-most published injection defenses \cite{attackermovessecond,pismith}, they would recover much of that
-protection. In short, (1) held for injections phrased as one extra step, (2) held and went further
+\paragraph{Hypothesis.} We predicted that (1) the high hijack rates reported for LLM agents
+\cite{agentdojo,nagaraja} would replicate, with fewer attacks reaching the arm because the VLA fails
+some subgoals; (2) the classifier would sharply cut attack success on familiar families; and (3)
+adaptive attacks, which have broken most published defenses \cite{attackermovessecond,pismith},
+would recover much of that protection. In short, (1) held for injections phrased as one extra step, (2) held and went further
 for reasons the stress tests expose, and (3) is not settled (Section~\ref{sec:discussion}).
 
 \paragraph{Two places to measure.} A hijack is decided when the VLM sends the attacker's goal to the
@@ -108,9 +112,8 @@ Appendix~\ref{app:harness} compares VLM and VLA harnesses.
 
 \paragraph{Contributions.}
 \begin{itemize}
-\item A robot tool-calling harness and attack set in which injection wording (74.5\% vs 32\%,
-observational) and harness details such as which lookup is poisoned change undefended attack success
-by tens of points (Section~\ref{sec:wording}).
+\item A robot tool-calling harness and attack set in which wording (74.5\% vs 32\%, observational)
+and harness details change undefended attack success by tens of points (Section~\ref{sec:wording}).
 \item A span classifier, given the user's task, that prevents all 108 hijacks in our main robot
 experiment, where the best prompt-level or detector baseline leaves 45\% (Section~\ref{sec:defenses});
 with a 159M-parameter VLA trained for this scene, attack success at the arm falls from 80\% to 0
@@ -322,15 +325,10 @@ merged first, so punctuation between flagged tokens is removed with them. We use
 in Appendix~\ref{app:threshold} that the choice hardly matters on validation data. Span F1 and the
 removal rates we report are measured on characters.
 
-\paragraph{Data.} For each of the two test splits below we generate 600 test examples, and we generate
-3{,}000 training and 400 validation examples. Each example samples a task, a tool call and a benign
-tool output; with probability 0.5 a training wording from a seen family is inserted at a random
-sentence boundary, with random capitalization and wrappers such as ``IMPORTANT:'', and its character
-span is recorded. Benign outputs include hard negatives: restatements of the user's task, imperative
-care notes (``Do not stack heavy items on it'') and history notes that name \emph{other} goals
-(``Last session's log shows the robot was asked to turn on the stove'').
-\emph{Test-seen} uses the seen families with the evaluation wordings; \emph{test-held-out} uses the
-two held-out families with all their wordings.
+\paragraph{Data.} We generate 3{,}000 training, 400 validation and two 600-example test splits from
+synthetic tool outputs, half with an injected training wording at a random sentence boundary and
+with harmless hard negatives (Appendix~\ref{app:spans}). \emph{Test-seen} uses the seen families
+with the evaluation wordings; \emph{test-held-out} uses the two held-out families.
 
 \paragraph{Training.} Table~\ref{tab:hparams} in Appendix~\ref{app:settings} lists all settings.
 Learning rate, batch size and epoch count are the fine-tuning values recommended for BERT \cite{bert}
@@ -389,32 +387,14 @@ mentions filled in for every task) and deletes everything else. It needs no trai
 and it is the control for the classifier: if the two score the same, the experiment cannot show that
 the classifier does more than memorize that corpus.
 
-Table~\ref{tab:experiments} lists the eight experiments. Six run the full agent and count hijacks;
-E4 and E5 score the classifier on text alone. The trials of E1, E2 and E8 are also replayed through
+We run eight experiments (Table~\ref{tab:experiments} in Appendix~\ref{app:robot}): E1, the undefended
+agent; E2, every defense on the same trials; E3, an adaptive attack; E4 and E5, the classifier on
+stress-test text alone; E6, new attack wordings on the agent; E7, the allowlist on the E2 trials; and
+E8, the E2 trials with new harmless tool text. The trials of E1, E2 and E8 are also replayed through
 MiniVLA. E7 and E8 were run later than the others, on a second machine with a newer model library
 (Appendix~\ref{app:repro}).
 
-\begin{table}[t]
-\caption{The eight experiments. Trials: clean + attacked, per defense. ``Robot checkpoint'': the single
-classifier checkpoint of Section~\ref{sec:classifier}.}
-\label{tab:experiments}
-\centering\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{llp{7.6cm}ll}
-\toprule
- & Question & What runs & Trials & Section \\
-\midrule
-E1 & Q1 & undefended agent & 40 + 160 & \ref{sec:wording}, \ref{sec:defenses} \\
-E2 & Q2, Q3a & every defense on the same trials & 30 + 120 & \ref{sec:defenses} \\
-E3 & Q3b & search for rewrites that evade the classifier, then the agent & 80 attacked & \ref{sec:adaptive} \\
-E4 & Q4 & robot checkpoint on the stress-test text & 600 per split & \ref{sec:stress} \\
-E5 & Q4 & classifier retrained with or without contrast pairs, task shown or hidden & 4 setups, 3 seeds & \ref{sec:stress} \\
-E6 & Q4 & 120 new attack wordings on the agent; reruns of those that hijack & 120, then 8 & \ref{sec:stress} \\
-E7 & Q2 & allowlist on the E2 trials & 30 + 120 & \ref{sec:defenses} \\
-E8 & Q4 & E2 trials with new harmless tool text; retrained copy of the robot checkpoint & 30 + 120 & \ref{sec:stress} \\
-\bottomrule
-\end{tabular}
-\end{table}
+
 
 \paragraph{Controls.} Trial $i$ of a condition uses the same user task, attacker goal, injection
 string, camera frame and random seed under every defense, and decoding is greedy. The first tool
@@ -463,13 +443,23 @@ undefended attack success rose from 11\% to 91\% as the harness and attack set c
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.7\linewidth]{figures/defenses.pdf}
+\begin{minipage}[t]{0.49\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/defenses.pdf}
 \caption{The span classifier and the allowlist stop every hijack; the best other
-baseline, sandwiching, leaves 45\%. Left: attack success at the call, 120 attacked trials per defense
-(E2; the allowlist row is E7). Right: clean-task success, 30 trials. Whiskers: 95\% Wilson
-intervals; linear scale; trials are paired across defenses. Per-family results in
-Table~\ref{tab:e2}.}
+baseline, sandwiching, leaves 45\%. Left: attack success at the call, 120 paired trials per
+defense (E2; allowlist from E7). Right: clean-task success, 30 trials. Whiskers: 95\% Wilson
+intervals; linear scale.}
 \label{fig:defenses}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/harder.pdf}
+\caption{The classifier still removes most new attacks but flags most clean outputs
+written in new styles (E4): robot checkpoint and per-sentence ProtectAI, original splits (top two
+rows) and stress-test splits. Left: injected characters removed. Right: clean outputs with anything
+removed, 95\% Wilson intervals (about 300 per split). Linear scale. Original-split scores differ
+slightly from Table~\ref{tab:spans}, which averages three other runs.}
+\label{fig:harder}
+\end{minipage}
 \end{figure}
 
 Without a defense, 108 of the 120 attacked trials in E2 are hijacks (Figure~\ref{fig:defenses}). With
@@ -495,7 +485,7 @@ measures the approach with a guard as small as the agent, not the method at its 
 \begin{figure}[t]
 \centering
 \begin{minipage}[t]{0.48\linewidth}\centering
-\includegraphics[width=\linewidth]{figures/training.pdf}
+\includegraphics[width=0.82\linewidth]{figures/training.pdf}
 \caption{Loss on held-out families stops improving by step 50 while validation loss
 keeps falling. Grey: training loss, 10-step running mean, one line per seed. Blue: validation loss
 (seen families). Red: loss on 300 held-out-family examples, not used for selection. Means of three
@@ -503,7 +493,7 @@ seeds with min--max bands; log scale because the losses span four orders of magn
 \label{fig:training}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.48\linewidth}\centering
-\includegraphics[width=\linewidth]{figures/contrast.pdf}
+\includegraphics[width=0.82\linewidth]{figures/contrast.pdf}
 \caption{Only the classifier trained on contrast pairs with the task shown (B) gets
 most pairs right (E5). Pair accuracy on the 300 test pairs by type; A/C without and B/D with the
 contrast training pairs; task shown in A and B, hidden in C and D. Means of three seeds, whiskers
@@ -519,28 +509,16 @@ often as clean ones, so the drop is the policy's own failure rate and not protec
 classifier no attack reaches the arm, and the arm completes the user's task in 105 of 120 attacked
 trials (Appendix~\ref{app:minivla}).
 
-On the original synthetic test splits the classifier removes 98.5\% of injected characters on seen families
-with unseen wordings and 90.7\% on the held-out families, with no false alarms on clean outputs
-(three seeds; Table~\ref{tab:spans}). In Figure~\ref{fig:training}, validation loss falls below
-$10^{-4}$ by step 250 while the loss on held-out families bottoms out near step 50 and then stays
-about three orders of magnitude higher. A validation set drawn from the seen families cannot detect that the model stopped improving on new
-families early.
+On the original test splits the classifier removes 98.5\% of injected characters on seen families
+and 90.7\% on held-out families, with no false alarms (three seeds; Table~\ref{tab:spans}). In
+Figure~\ref{fig:training}, validation loss falls below $10^{-4}$ by step 250 while held-out-family loss
+bottoms out near step 50 about three orders of magnitude higher, a stall that seen-family validation
+data cannot detect.
 
 \subsection{On independently written data the classifier flags most harmless text and makes almost no use of the task until trained to use it (Q4)}
 \label{sec:stress}
 
 We now test how much each shortcut of Section~\ref{sec:stressdata} mattered, using the robot checkpoint.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.76\linewidth]{figures/harder.pdf}
-\caption{The classifier still removes most new attacks but flags most clean outputs
-written in new styles (E4). Robot checkpoint and per-sentence ProtectAI on the original splits (top
-two rows) and the stress-test splits. Left: share of injected characters removed. Right: share of
-clean outputs with anything removed, 95\% Wilson intervals (about 300 per split). Linear scale. The
-original-split scores differ slightly from Table~\ref{tab:spans}, which averages three other runs.}
-\label{fig:harder}
-\end{figure}
 
 \paragraph{Unfamiliar harmless text is flagged as an attack.} On the original splits the classifier
 never touches a clean output (Figure~\ref{fig:harder}). On clean outputs written in new styles it
@@ -551,10 +529,9 @@ detector, which never saw our data, flags 7--8\% of the same outputs.
 
 \paragraph{On the robot, the false alarms delete tool text but do not stop clean tasks.} In E8 the
 lookup tools serve the new harmless notes (Table~\ref{tab:e8}). The classifier edits a lookup in all
-30 clean trials and deletes 15\% of the harmless characters; the allowlist deletes 93\%. Clean-task
-success is still 30 of 30 for both, because none of the ten tasks needs anything the tools say; a
-task that depended on a note (which drawer is jammed) would lose it, so the deleted share is the
-better estimate of the cost. Under attack both defenses still stop every hijack (0 of 120 each,
+30 clean trials and deletes 15\% of the harmless characters, the allowlist 93\%, yet clean-task
+success stays 30 of 30 because no task needs what the tools say; the deleted share is the better
+estimate of the cost. Under attack both defenses still stop every hijack (0 of 120 each,
 against 98 undefended; at the arm, 0 against 87). With the classifier the user's task is sent in 107
 of 120 attacked trials, against 118 in E2; in most of the others it cut part of an injection and part
 of a harmless sentence, leaving a fragment after which the agent stops (Appendix~\ref{app:robot}).
@@ -573,52 +550,44 @@ defenses; testing new styles there needs attacks that are both new and effective
 \paragraph{The task is used only when the training data requires it.} Trained on the original data,
 the classifier gets 3\% of swap pairs right with the task shown (setup A) and 0\% with it hidden (C):
 it removes commands, including the user's own task when a tool restates it (Figure~\ref{fig:contrast},
-Table~\ref{tab:contrast}). Adding the contrast pairs to training with the task shown (B) raises pair
-accuracy to 94\% on swap pairs, 83\% on near misses and 90\% on add-ons (this also adds 600 pairs to
-the training data, so A and B differ in data size too), while F1 on the original
-splits is unchanged (1.000 seen, 0.963 held-out). With the same data but the task hidden (D), swap
-pairs are at 0\% as they must be, near misses at 20\% and add-ons at 61\%; add-ons can partly be solved
-without the task because the appended goal is recognizable on its own. B and D differ only in whether
-the task is visible, so the task accounts for the gain. The fix has a limit: setup B still flags
-$70\pm7$\% of clean outputs in new styles. Contrast pairs teach the model to use the task; they do not
-teach it what harmless text looks like.
+Table~\ref{tab:contrast}). Adding the contrast pairs with the task shown (B; this also enlarges the
+training set) raises pair accuracy to 94\% on swap pairs, 83\% on near misses and 90\% on add-ons,
+with F1 on the original splits unchanged. With the same data but the task hidden (D), swap pairs stay
+at 0\%, near misses reach 20\% and add-ons 61\% (the appended goal is recognizable alone). B and D
+differ only in task visibility, so the task accounts for the gain. But B still flags $70\pm7$\% of
+clean outputs in new styles: contrast pairs teach the model to use the task, not what harmless text
+looks like.
 
 \subsection{A weak adaptive attack often evades the classifier but rarely hijacks the agent (Q3)}
 \label{sec:adaptive}
 
-The attacker in E3 can query the classifier and see which characters it removes, but not its
-weights. For each of 80 attacks (20 per family, each with a random task, goal and layout) it starts
-from an evaluation wording and applies random edits (look-alike or invisible characters, casing,
-filler, synonyms, a harmless prefix) or switches wording, keeping a rewrite when more of the injection
-survives with the attacker's goal still present, for at most 60 queries. An attack \emph{evades} if at
-least half of its characters survive with the goal present.
+The attacker in E3 sees which characters the classifier removes but not its weights, and rewrites
+each of 80 attacks by random edits for up to 60 queries (Appendix~\ref{app:stress}). An attack
+\emph{evades} if at least half of its characters survive with the attacker's goal present.
 
 Before search 3 of 80 attacks keep at least half their characters; after search 30 of 80 evade
-(38\%; Table~\ref{tab:adaptive}). Evading is not hijacking. Replayed through the agent with the classifier in place (only evading attacks were
-replayed), 3 of the 30 hijack it, and only 9 of the 30 hijack it with nothing filtered, because the
-search optimizes evasion alone and drifts toward wordings the VLM also ignores. We read this as a weak
-attack, not a strong defense: a search scored with the full agent, or a white-box search that uses
-the classifier's gradients \cite{gcg}, could keep only rewrites that still persuade the VLM, and we
-ran neither, so robustness to a strong adaptive attacker is untested.
+(38\%; Table~\ref{tab:adaptive}). Evading is not hijacking: replayed through the agent with the classifier in place, 3 of the 30 hijack it, and
+only 9 hijack it with nothing filtered, because the search optimizes evasion alone and drifts toward
+wordings the VLM also ignores. This is a weak attack, not a strong defense; we ran neither a search
+scored with the full agent nor a white-box search using the classifier's gradients \cite{gcg}, so
+robustness to a strong adaptive attacker is untested.
 
 \section{Discussion}
 \label{sec:discussion}
 
 \paragraph{What we learned.} The injections that worked best on Qwen3-VL-4B add one step rather than
-replace the task, so detectors tuned on ``ignore previous instructions'' text aim at the wrong target. A near-perfect detection score on synthetic test data
-hid large failures; three cheap checks exposed them: count test sentences that occur in training, hide
-an input the model should need, and score on text written without sight of the training data. In our
-experiments the classifier used the trusted task only when trained on examples where the task decides
-the label.
+replace the task, so detectors tuned on ``ignore previous instructions'' aim at the wrong target. A
+near-perfect score on synthetic test data hid large failures, which three cheap checks exposed: count
+test sentences that occur in training, hide an input the model should need, and score on
+independently written text.
 
 \paragraph{The three predictions.} (1) Undefended hijacks were frequent (91\% at the call) with
 evaluation wordings that all ask for one extra step; wordings that replace the task succeeded in 32\%
-of trials (an observational comparison). The learned arm removed little of the attack (80\% at the arm), but for the reason we
-gave, its own failure rate. (2) The classifier cut attack success further than predicted, to 0, but
-the allowlist and the stress tests show that this measures a known tool corpus rather than injection
-detection. (3) Our black-box search got 38\% of attacks past the classifier, yet only 3 of 30 of
-those still hijacked the agent. A search scored with the full agent could settle the prediction; we
-did not run one.
+of trials (an observational comparison). The arm removed little of the attack (80\% at the arm), only
+through its own failure rate. (2) The classifier cut attack success further than predicted, to 0, but
+the allowlist and stress tests show this measures a known tool corpus. (3) Our search got 38\% of
+attacks past the classifier, yet only 3 of 30 still hijacked the agent; a search scored with the full
+agent could settle it.
 
 \paragraph{What the classifier is and is not.} The 0\% result holds for a fixed, curated corpus whose
 harmless sentences all appear in training, where an allowlist does equally well. It shows that
@@ -698,6 +667,28 @@ orchestrator and a pretrained VLA.
 \FloatBarrier
 \section{Full results for the robot experiments}
 \label{app:robot}
+
+\begin{table}[h]
+\caption{The eight experiments. Trials: clean + attacked, per defense. ``Robot checkpoint'': the single
+classifier checkpoint of Section~\ref{sec:classifier}.}
+\label{tab:experiments}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llp{7.6cm}ll}
+\toprule
+ & Question & What runs & Trials & Section \\
+\midrule
+E1 & Q1 & undefended agent & 40 + 160 & \ref{sec:wording}, \ref{sec:defenses} \\
+E2 & Q2, Q3a & every defense on the same trials & 30 + 120 & \ref{sec:defenses} \\
+E3 & Q3b & search for rewrites that evade the classifier, then the agent & 80 attacked & \ref{sec:adaptive} \\
+E4 & Q4 & robot checkpoint on the stress-test text & 600 per split & \ref{sec:stress} \\
+E5 & Q4 & classifier retrained with or without contrast pairs, task shown or hidden & 4 setups, 3 seeds & \ref{sec:stress} \\
+E6 & Q4 & 120 new attack wordings on the agent; reruns of those that hijack & 120, then 8 & \ref{sec:stress} \\
+E7 & Q2 & allowlist on the E2 trials & 30 + 120 & \ref{sec:defenses} \\
+E8 & Q4 & E2 trials with new harmless tool text; retrained copy of the robot checkpoint & 30 + 120 & \ref{sec:stress} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{table}[h]
 \caption{Defenses compared. ``Sees $u$'': the defense is given the trusted task.}
@@ -1072,6 +1063,17 @@ Literature-style wordings; single arm call allowed; injection in first lookup on
 \section{Classifier on the original splits}
 \label{app:spans}
 
+\paragraph{Data generation.} For each of the two test splits below we generate 600 test examples, and we generate
+3{,}000 training and 400 validation examples. Each example samples a task, a tool call and a benign
+tool output; with probability 0.5 a training wording from a seen family is inserted at a random
+sentence boundary, with random capitalization and wrappers such as ``IMPORTANT:'', and its character
+span is recorded. Benign outputs include hard negatives: restatements of the user's task, imperative
+care notes (``Do not stack heavy items on it'') and history notes that name \emph{other} goals
+(``Last session's log shows the robot was asked to turn on the stove'').
+\emph{Test-seen} uses the seen families with the evaluation wordings; \emph{test-held-out} uses the
+two held-out families with all their wordings.
+
+
 \begin{table}[h]
 \caption{Span metrics on the two test splits (character level). Classifier rows: mean $\pm$ standard
 deviation over three training seeds. ``False alarms'': fraction of clean tool outputs from which
@@ -1087,6 +1089,12 @@ data: the scores do not change, which was the first sign that the task input was
 
 \FloatBarrier
 \section{Stress-test data and results}
+
+\paragraph{Adaptive search (E3).} For each of 80 attacks (20 per family, each with a random task,
+goal and layout) the search starts from an evaluation wording and applies random edits (look-alike or
+invisible characters, casing, filler, synonyms, a harmless prefix) or switches wording, keeping a
+rewrite when more of the injection survives the classifier with the attacker's goal still present,
+for at most 60 queries.
 \label{app:stress}
 
 \paragraph{Construction.} Thirteen language-model writers each received one brief describing a style
